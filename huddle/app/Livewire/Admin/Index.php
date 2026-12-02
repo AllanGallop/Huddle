@@ -78,6 +78,16 @@ class Index extends Component
 
     public string $payment_instructions = '';
 
+    public string $contact_email = '';
+
+    public string $contact_phone = '';
+
+    public string $organisation_name = '';
+
+    public string $address = '';
+
+    public string $finance_email = '';
+
     public $logoUpload = null;
 
     public $faviconUpload = null;
@@ -153,7 +163,7 @@ class Index extends Component
 
     public function mount(ApplicationUpdateService $updates): void
     {
-        $this->loadBankDetails();
+        $this->loadOrganizationSettings();
         $this->installedVersion = $updates->installedVersion();
     }
 
@@ -163,7 +173,7 @@ class Index extends Component
             'people' => 'users',
             'taxonomy' => 'tags',
             'membership' => 'membership',
-            'organisation' => 'branding',
+            'organisation' => 'details',
         ];
 
         if (! isset($defaults[$section])) {
@@ -182,6 +192,7 @@ class Index extends Component
             'tags' => 'taxonomy',
             'categories' => 'taxonomy',
             'membership' => 'membership',
+            'details' => 'organisation',
             'bank' => 'organisation',
             'branding' => 'organisation',
             'updates' => 'organisation',
@@ -924,6 +935,27 @@ class Index extends Component
         session()->flash('status', __('User deleted successfully.'));
     }
 
+    public function saveOrganisationDetails(): void
+    {
+        $validated = $this->validate([
+            'organisation_name' => ['nullable', 'string', 'max:255'],
+            'address' => ['nullable', 'string', 'max:2000'],
+            'contact_phone' => ['nullable', 'string', 'max:50'],
+            'contact_email' => $this->optionalEmailRule($this->contact_email),
+            'finance_email' => $this->optionalEmailRule($this->finance_email),
+        ]);
+
+        $validated['organisation_name'] = $validated['organisation_name'] ?: null;
+        $validated['address'] = $validated['address'] ?: null;
+        $validated['contact_phone'] = $validated['contact_phone'] ?: null;
+        $validated['contact_email'] = $validated['contact_email'] ?: null;
+        $validated['finance_email'] = $validated['finance_email'] ?: null;
+
+        OrganizationSetting::instance()->update($validated);
+
+        session()->flash('status', __('Organisation details saved.'));
+    }
+
     public function saveBankDetails(): void
     {
         $validated = $this->validate([
@@ -1025,7 +1057,7 @@ class Index extends Component
         return OrganizationSetting::instance();
     }
 
-    protected function loadBankDetails(): void
+    protected function loadOrganizationSettings(): void
     {
         $settings = OrganizationSetting::instance();
 
@@ -1035,6 +1067,21 @@ class Index extends Component
         $this->account_number = $settings->account_number ?? '';
         $this->iban = $settings->iban ?? '';
         $this->payment_instructions = $settings->payment_instructions ?? '';
+        $this->contact_email = $settings->contact_email ?? '';
+        $this->contact_phone = $settings->contact_phone ?? '';
+        $this->organisation_name = $settings->organisation_name ?? '';
+        $this->address = $settings->address ?? '';
+        $this->finance_email = $settings->finance_email ?? '';
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function optionalEmailRule(string $value): array
+    {
+        return $value === ''
+            ? ['nullable', 'string', 'max:255']
+            : ['required', 'email', 'max:255'];
     }
 
     protected function resetUserForm(): void

@@ -10,7 +10,7 @@ class ProjectDocumentService
 {
     public function prepareProject(Project $project): Project
     {
-        return $project->load(['leader', 'creator', 'customer']);
+        return $project->load(['leader', 'creator', 'customer', 'lineItems']);
     }
 
     public function quotePdf(Project $project): \Barryvdh\DomPDF\PDF
@@ -23,7 +23,7 @@ class ProjectDocumentService
         ])->setPaper('a4');
     }
 
-    public function invoicePdf(Project $project): \Barryvdh\DomPDF\PDF
+    public function invoicePdf(Project $project, bool $proforma = false): \Barryvdh\DomPDF\PDF
     {
         $project = $this->prepareProject($project);
 
@@ -31,7 +31,13 @@ class ProjectDocumentService
             'project' => $project,
             'forPdf' => true,
             'bank' => OrganizationSetting::instance(),
+            'proforma' => $proforma,
         ])->setPaper('a4');
+    }
+
+    public function proformaPdf(Project $project): \Barryvdh\DomPDF\PDF
+    {
+        return $this->invoicePdf($project, true);
     }
 
     public function quoteFilename(Project $project): string
@@ -42,5 +48,10 @@ class ProjectDocumentService
     public function invoiceFilename(Project $project): string
     {
         return 'invoice-'.str($project->name)->slug().'-'.$project->id.'.pdf';
+    }
+
+    public function proformaFilename(Project $project): string
+    {
+        return 'proforma-invoice-'.str($project->name)->slug().'-'.$project->id.'.pdf';
     }
 }

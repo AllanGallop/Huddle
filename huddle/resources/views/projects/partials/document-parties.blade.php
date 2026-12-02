@@ -24,10 +24,10 @@
                 <p class="parties-detail">{!! nl2br(e($customer->address)) !!}</p>
             @endif
             @if ($customer->email)
-                <p class="parties-detail">{{ $customer->email }}</p>
+                <p class="parties-detail">{{ __('Email') }}: {{ $customer->email }}</p>
             @endif
             @if ($customer->telephone)
-                <p class="parties-detail">{{ $customer->telephone }}</p>
+                <p class="parties-detail">{{ __('Phone') }}: {{ $customer->telephone }}</p>
             @endif
         </div>
     @endif

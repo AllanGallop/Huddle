@@ -144,6 +144,17 @@
         <nav class="flex gap-1 border-b border-zinc-200 dark:border-zinc-700" aria-label="{{ __('Organisation') }}">
             <button
                 type="button"
+                wire:click="setTab('details')"
+                @class([
+                    'px-3 py-2 text-sm font-medium transition border-b-2 -mb-px',
+                    'border-huddle-primary text-huddle-primary' => $activeTab === 'details',
+                    'border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200' => $activeTab !== 'details',
+                ])
+            >
+                {{ __('Details') }}
+            </button>
+            <button
+                type="button"
                 wire:click="setTab('branding')"
                 @class([
                     'px-3 py-2 text-sm font-medium transition border-b-2 -mb-px',
@@ -733,6 +744,35 @@
                         {{ __('Reset to defaults') }}
                     </flux:button>
                 </div>
+            </form>
+        </div>
+    @endif
+
+    @if ($activeTab === 'details')
+        <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900 sm:p-6">
+            <flux:heading size="lg" class="inline-flex items-center gap-2">
+                <x-material-icon name="apartment" class="text-[1.375rem] text-huddle-primary" />
+                {{ __('Organisation details') }}
+            </flux:heading>
+            <flux:text class="mt-1">{{ __('Name and contact details shown on invoices and proforma invoices.') }}</flux:text>
+
+            <form wire:submit="saveOrganisationDetails" class="mt-6 space-y-5">
+                <flux:input wire:model="organisation_name" :label="__('Organisation name')" />
+                <flux:textarea wire:model="address" :label="__('Address')" rows="3" />
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <flux:input wire:model="contact_email" type="email" :label="__('Contact email')" />
+                    <flux:input wire:model="contact_phone" type="tel" :label="__('Phone')" />
+                    <flux:input wire:model="finance_email" type="email" :label="__('Finance email')" class="sm:col-span-2" />
+                </div>
+                <flux:text class="text-xs text-zinc-500">{{ __('Finance email is used on invoices. If it is empty, the contact email is used instead.') }}</flux:text>
+
+                <flux:button type="submit" variant="primary">
+                    <span class="inline-flex items-center gap-2">
+                        <x-material-icon name="save" class="text-[1.25rem]" />
+                        {{ __('Save organisation details') }}
+                    </span>
+                </flux:button>
             </form>
         </div>
     @endif

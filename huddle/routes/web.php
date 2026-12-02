@@ -117,6 +117,13 @@ Route::get('projects/{project}/invoice/pdf', [ProjectDocumentController::class, 
     ->name('projects.invoice.pdf');
 Route::post('projects/{project}/invoice/email', [ProjectDocumentController::class, 'emailInvoice'])
     ->name('projects.invoice.email');
+
+Route::get('projects/{project}/proforma', [ProjectDocumentController::class, 'proforma'])
+    ->name('projects.proforma');
+Route::get('projects/{project}/proforma/pdf', [ProjectDocumentController::class, 'proformaPdf'])
+    ->name('projects.proforma.pdf');
+Route::post('projects/{project}/proforma/email', [ProjectDocumentController::class, 'emailProforma'])
+    ->name('projects.proforma.email');
 });
 
 require __DIR__.'/settings.php';

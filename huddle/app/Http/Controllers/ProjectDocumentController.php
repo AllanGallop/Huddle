@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Mail\ProjectInvoiceMail;
+use App\Mail\ProjectProformaMail;
 use App\Mail\ProjectQuoteMail;
 use App\Models\OrganizationSetting;
 use App\Models\Project;
@@ -37,6 +38,19 @@ class ProjectDocumentController extends Controller
             'project' => $this->documents->prepareProject($project),
             'forPdf' => false,
             'bank' => OrganizationSetting::instance(),
+            'proforma' => false,
+        ]);
+    }
+
+    public function proforma(Request $request, Project $project): View
+    {
+        $this->authorizeFinancials($request, $project);
+
+        return view('projects.invoice', [
+            'project' => $this->documents->prepareProject($project),
+            'forPdf' => false,
+            'bank' => OrganizationSetting::instance(),
+            'proforma' => true,
         ]);
     }
 
@@ -58,6 +72,16 @@ class ProjectDocumentController extends Controller
         return $this->documents
             ->invoicePdf($project)
             ->download($this->documents->invoiceFilename($project));
+    }
+
+    public function proformaPdf(Request $request, Project $project): Response
+    {
+        $this->authorizeFinancials($request, $project);
+        $this->ensureInvoiceAmount($project);
+
+        return $this->documents
+            ->proformaPdf($project)
+            ->download($this->documents->proformaFilename($project));
     }
 
     public function emailQuote(Request $request, Project $project): RedirectResponse
@@ -98,6 +122,26 @@ class ProjectDocumentController extends Controller
         ));
 
         return back()->with('status', __('Invoice PDF sent to :email.', ['email' => $validated['email']]));
+    }
+
+    public function emailProforma(Request $request, Project $project): RedirectResponse
+    {
+        $this->authorizeFinancials($request, $project);
+        $this->ensureInvoiceAmount($project);
+
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+        ]);
+
+        $pdf = $this->documents->proformaPdf($project);
+
+        Mail::to($validated['email'])->send(new ProjectProformaMail(
+            $project,
+            $pdf->output(),
+            $this->documents->proformaFilename($project),
+        ));
+
+        return back()->with('status', __('Proforma invoice PDF sent to :email.', ['email' => $validated['email']]));
     }
 
     protected function authorizeFinancials(Request $request, Project $project): void

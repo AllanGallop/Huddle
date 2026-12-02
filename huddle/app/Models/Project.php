@@ -83,6 +83,11 @@ class Project extends Model
         return $this->belongsTo(Customer::class);
     }
 
+    public function lineItems(): HasMany
+    {
+        return $this->hasMany(ProjectLineItem::class)->orderBy('sort_order')->orderBy('id');
+    }
+
     public function comments(): HasMany
     {
         return $this->hasMany(ProjectComment::class);
@@ -128,9 +133,39 @@ class Project extends Model
         return str($this->financial_status)->headline()->toString();
     }
 
+    public function lineItemsTotal(): float
+    {
+        return round($this->lineItems->sum(fn (ProjectLineItem $item) => $item->lineTotal()), 2);
+    }
+
+    public function usesLineItems(): bool
+    {
+        return $this->relationLoaded('lineItems') && $this->lineItems->isNotEmpty();
+    }
+
+    public function quotedTotal(): float
+    {
+        if ($this->usesLineItems()) {
+            return $this->lineItemsTotal();
+        }
+
+        return (float) ($this->quote_amount ?? 0);
+    }
+
+    public function invoicedTotal(): float
+    {
+        if ($this->usesLineItems()) {
+            return $this->lineItemsTotal();
+        }
+
+        return (float) ($this->invoice_amount ?? 0);
+    }
+
     public function balanceDue(): float
     {
-        $invoice = (float) ($this->invoice_amount ?? 0);
+        $invoice = $this->usesLineItems()
+            ? $this->lineItemsTotal()
+            : (float) ($this->invoice_amount ?? 0);
         $deposit = (float) ($this->deposit_amount ?? 0);
         $payment = (float) ($this->payment_amount ?? 0);
 

@@ -13,6 +13,11 @@ class OrganizationSetting extends Model
         'account_number',
         'iban',
         'payment_instructions',
+        'contact_email',
+        'contact_phone',
+        'organisation_name',
+        'address',
+        'finance_email',
         'logo_path',
         'favicon_path',
         'banner_light_path',
@@ -31,6 +36,20 @@ class OrganizationSetting extends Model
             || $this->sort_code
             || $this->account_number
             || $this->iban;
+    }
+
+    public function hasContactDetails(): bool
+    {
+        return $this->organisation_name
+            || $this->address
+            || $this->contact_email
+            || $this->contact_phone
+            || $this->finance_email;
+    }
+
+    public function invoiceEmail(): ?string
+    {
+        return $this->finance_email ?: $this->contact_email;
     }
 
     public function hasCustomBranding(): bool
