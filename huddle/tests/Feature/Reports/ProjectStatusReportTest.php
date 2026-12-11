@@ -3,8 +3,8 @@
 namespace Tests\Feature\Reports;
 
 use App\Mail\ProjectStatusReportMail;
-use App\Models\ProjectComment;
 use App\Models\Project;
+use App\Models\ProjectComment;
 use App\Models\ProjectVolunteer;
 use App\Models\User;
 use App\Models\UserFlags;

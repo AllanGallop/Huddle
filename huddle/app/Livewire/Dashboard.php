@@ -8,7 +8,9 @@ use App\Models\ProjectCategory;
 use App\Models\ProjectComment;
 use App\Models\ProjectImage;
 use App\Models\ProjectVolunteer;
+use App\Services\Membership\MembershipRate;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -23,6 +25,35 @@ class Dashboard extends Component
     public const UPDATES_LIMIT = 10;
 
     public const EVENTS_LIMIT = 5;
+
+    /**
+     * @return array{period: string, currency: string, amount: string, explanation: string}|null
+     */
+    #[Computed]
+    public function membershipDue(): ?array
+    {
+        $member = Auth::user()?->member;
+
+        if ($member === null || ! $member->canRenew()) {
+            return null;
+        }
+
+        $rates = app(MembershipRate::class);
+        $period = $rates->payablePeriod();
+
+        if ($period === null || $rates->isPaid($member, $period)) {
+            return null;
+        }
+
+        $quote = $rates->quote($member, $period);
+
+        return [
+            'period' => $period->name,
+            'currency' => $quote['currency'],
+            'amount' => number_format($quote['amount_minor'] / 100, 2),
+            'explanation' => $rates->explanation($quote),
+        ];
+    }
 
     #[Computed]
     public function firstName(): string
@@ -65,7 +96,7 @@ class Dashboard extends Component
     /**
      * Activity feed for projects the user leads, created, or volunteers on.
      *
-     * @return Collection<int, array{project: Project, type: string, summary: string, at: \Illuminate\Support\Carbon}>
+     * @return Collection<int, array{project: Project, type: string, summary: string, at: Carbon}>
      */
     #[Computed]
     public function projectUpdates(): Collection

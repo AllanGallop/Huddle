@@ -3,9 +3,11 @@
 namespace App\Services;
 
 use App\Models\Project;
-use Barryvdh\DomPDF\PDF as DomPdf;
+use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Barryvdh\DomPDF\PDF as DomPdf;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 class ProjectReportService
@@ -103,7 +105,7 @@ class ProjectReportService
         }
 
         if ($filters['leader_id'] ?? null) {
-            $leaderName = \App\Models\User::query()->whereKey($filters['leader_id'])->value('name');
+            $leaderName = User::query()->whereKey($filters['leader_id'])->value('name');
 
             if ($leaderName) {
                 $summary[] = __('Leader: :leader', ['leader' => $leaderName]);
@@ -113,10 +115,10 @@ class ProjectReportService
         if (($filters['due_date_from'] ?? null) || ($filters['due_date_to'] ?? null)) {
             $summary[] = __('Due: :from to :to', [
                 'from' => ($filters['due_date_from'] ?? null)
-                    ? \Illuminate\Support\Carbon::parse($filters['due_date_from'])->format('j M Y')
+                    ? Carbon::parse($filters['due_date_from'])->format('j M Y')
                     : __('Any'),
                 'to' => ($filters['due_date_to'] ?? null)
-                    ? \Illuminate\Support\Carbon::parse($filters['due_date_to'])->format('j M Y')
+                    ? Carbon::parse($filters['due_date_to'])->format('j M Y')
                     : __('Any'),
             ]);
         }

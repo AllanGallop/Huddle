@@ -2,6 +2,9 @@
 
 namespace App\Livewire\Projects;
 
+use App\Mail\ProjectInvoiceMail;
+use App\Mail\ProjectProformaMail;
+use App\Mail\ProjectQuoteMail;
 use App\Models\Customer;
 use App\Models\Project;
 use App\Models\ProjectCategory;
@@ -9,8 +12,6 @@ use App\Models\ProjectComment;
 use App\Models\ProjectImage;
 use App\Models\ProjectVolunteer;
 use App\Models\User;
-use App\Mail\ProjectInvoiceMail;
-use App\Mail\ProjectQuoteMail;
 use App\Services\ProjectDocumentService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -72,6 +73,12 @@ class Show extends Component
 
     public string $invoice_notes = '';
 
+    /** @var array<int, array{description: string, quantity: string, unit_price: string}> */
+    public array $lineItems = [];
+
+    /** @var array<int, bool> */
+    public array $expandedLineItems = [];
+
     public string $activeTab = 'overview';
 
     public string $documentEmail = '';
@@ -81,7 +88,7 @@ class Show extends Component
 
     public function mount(Project $project): void
     {
-        $this->project = $project->load(['leader', 'creator', 'categories', 'customer']);
+        $this->project = $project->load(['leader', 'creator', 'categories', 'customer', 'lineItems']);
         $this->redactCustomerContactIfNeeded();
 
         if (Auth::user()->canManageProjectFinancials($this->project)) {
@@ -329,7 +336,15 @@ class Show extends Component
             'payment_amount' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
             'quote_notes' => ['nullable', 'string', 'max:5000'],
             'invoice_notes' => ['nullable', 'string', 'max:5000'],
+            'lineItems' => ['array', 'max:50'],
+            'lineItems.*.description' => ['nullable', 'string', 'max:255'],
+            'lineItems.*.quantity' => ['nullable', 'numeric', 'min:0', 'max:999999'],
+            'lineItems.*.unit_price' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
         ]);
+
+        $lines = collect($this->lineItems)
+            ->filter(fn (array $item) => filled($item['description'] ?? null))
+            ->values();
 
         $data = [
             'due_date' => $validated['due_date'] ?: null,
@@ -342,10 +357,30 @@ class Show extends Component
             'invoice_notes' => $validated['invoice_notes'] ?: null,
         ];
 
+        if ($lines->isNotEmpty()) {
+            $total = $this->lineItemsSubtotal();
+            $data['quote_amount'] = $total;
+            $data['invoice_amount'] = $total;
+        }
+
         $this->syncFinancialTimestamps($data);
 
-        $this->project->update($data);
+        DB::transaction(function () use ($data, $lines) {
+            $this->project->update($data);
+            $this->project->lineItems()->delete();
+
+            foreach ($lines as $index => $item) {
+                $this->project->lineItems()->create([
+                    'description' => $item['description'],
+                    'quantity' => ($item['quantity'] ?? '') !== '' ? $item['quantity'] : 1,
+                    'unit_price' => ($item['unit_price'] ?? '') !== '' ? $item['unit_price'] : 0,
+                    'sort_order' => $index,
+                ]);
+            }
+        });
+
         $this->project->refresh();
+        $this->project->load('lineItems');
         $this->fillFinancialFields();
 
         session()->flash('status', __('Financial details saved.'));
@@ -359,6 +394,11 @@ class Show extends Component
     public function emailInvoice(): void
     {
         $this->sendDocumentEmail('invoice');
+    }
+
+    public function emailProforma(): void
+    {
+        $this->sendDocumentEmail('proforma');
     }
 
     protected function sendDocumentEmail(string $type): void
@@ -384,22 +424,37 @@ class Show extends Component
                 $documents->quoteFilename($this->project),
             ));
             session()->flash('status', __('Quote PDF sent to :email.', ['email' => $this->documentEmail]));
-        } else {
-            if (! $this->project->invoice_amount) {
-                $this->addError('documentEmail', __('Set an invoice amount before sending.'));
 
-                return;
-            }
+            return;
+        }
 
-            $documents = app(ProjectDocumentService::class);
-            $pdf = $documents->invoicePdf($this->project);
-            Mail::to($this->documentEmail)->send(new ProjectInvoiceMail(
+        if (! $this->project->invoice_amount) {
+            $this->addError('documentEmail', __('Set an invoice amount before sending.'));
+
+            return;
+        }
+
+        $documents = app(ProjectDocumentService::class);
+
+        if ($type === 'proforma') {
+            $pdf = $documents->proformaPdf($this->project);
+            Mail::to($this->documentEmail)->send(new ProjectProformaMail(
                 $this->project,
                 $pdf->output(),
-                $documents->invoiceFilename($this->project),
+                $documents->proformaFilename($this->project),
             ));
-            session()->flash('status', __('Invoice PDF sent to :email.', ['email' => $this->documentEmail]));
+            session()->flash('status', __('Proforma invoice PDF sent to :email.', ['email' => $this->documentEmail]));
+
+            return;
         }
+
+        $pdf = $documents->invoicePdf($this->project);
+        Mail::to($this->documentEmail)->send(new ProjectInvoiceMail(
+            $this->project,
+            $pdf->output(),
+            $documents->invoiceFilename($this->project),
+        ));
+        session()->flash('status', __('Invoice PDF sent to :email.', ['email' => $this->documentEmail]));
     }
 
     protected function fillFinancialFields(): void
@@ -412,6 +467,84 @@ class Show extends Component
         $this->payment_amount = $this->project->payment_amount !== null ? (string) $this->project->payment_amount : '';
         $this->quote_notes = $this->project->quote_notes ?? '';
         $this->invoice_notes = $this->project->invoice_notes ?? '';
+        $this->lineItems = $this->project->lineItems
+            ->map(fn ($item) => [
+                'description' => $item->description,
+                'quantity' => $item->formattedQuantity(),
+                'unit_price' => number_format((float) $item->unit_price, 2, '.', ''),
+            ])
+            ->all();
+        $this->expandedLineItems = [];
+    }
+
+    public function addLineItem(): void
+    {
+        $this->authorizeFinancials();
+
+        $this->lineItems[] = [
+            'description' => '',
+            'quantity' => '1',
+            'unit_price' => '',
+        ];
+        $this->expandedLineItems[array_key_last($this->lineItems)] = true;
+    }
+
+    public function removeLineItem(int $index): void
+    {
+        $this->authorizeFinancials();
+
+        unset($this->lineItems[$index], $this->expandedLineItems[$index]);
+        $this->lineItems = array_values($this->lineItems);
+        $this->expandedLineItems = array_values($this->expandedLineItems);
+    }
+
+    public function toggleLineItem(int $index): void
+    {
+        $this->authorizeFinancials();
+
+        $this->expandedLineItems[$index] = ! ($this->expandedLineItems[$index] ?? false);
+    }
+
+    public function lineItemIsExpanded(int $index): bool
+    {
+        return (bool) ($this->expandedLineItems[$index] ?? false);
+    }
+
+    public function hasEnteredLineItems(): bool
+    {
+        foreach ($this->lineItems as $item) {
+            if (filled($item['description'] ?? null)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function lineItemsSubtotal(): float
+    {
+        $total = 0;
+
+        foreach ($this->lineItems as $item) {
+            if (blank($item['description'] ?? null)) {
+                continue;
+            }
+
+            $quantity = ($item['quantity'] ?? '') !== '' ? (float) $item['quantity'] : 1;
+            $price = ($item['unit_price'] ?? '') !== '' ? (float) $item['unit_price'] : 0;
+            $total += $quantity * $price;
+        }
+
+        return round($total, 2);
+    }
+
+    public function lineItemAmount(int $index): float
+    {
+        $item = $this->lineItems[$index] ?? [];
+        $quantity = ($item['quantity'] ?? '') !== '' ? (float) $item['quantity'] : 0;
+        $price = ($item['unit_price'] ?? '') !== '' ? (float) $item['unit_price'] : 0;
+
+        return round($quantity * $price, 2);
     }
 
     protected function syncFinancialTimestamps(array &$data): void

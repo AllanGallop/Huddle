@@ -48,6 +48,7 @@ class Index extends Component
                 'roles',
                 'flags',
                 'membershipRenewalAssignments.membershipRenewal',
+                'member.assignments.membershipRenewal',
             ]);
 
         $this->applyFilters($query);

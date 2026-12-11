@@ -1,55 +1,94 @@
 @php
     $forPdf = $forPdf ?? false;
     $bank = $bank ?? null;
+    $proforma = $proforma ?? false;
+    $documentTitle = $proforma ? __('Proforma invoice') : __('Invoice');
 @endphp
 
 <x-layouts.document
-    :title="__('Invoice') . ' — ' . $project->name"
+    :title="$documentTitle . ' — ' . $project->name"
     :project="$project"
     :for-pdf="$forPdf"
-    :pdf-url="route('projects.invoice.pdf', $project)"
-    :email-action="route('projects.invoice.email', $project)"
+    :pdf-url="$proforma ? route('projects.proforma.pdf', $project) : route('projects.invoice.pdf', $project)"
+    :email-action="$proforma ? route('projects.proforma.email', $project) : route('projects.invoice.email', $project)"
     :back-url="route('projects.show', $project)"
     :back-label="__('Back to project')"
     :recipient-email="$project->customer?->email ?: $project->leader->email"
 >
-    <h1>{{ __('Invoice') }}</h1>
+    <h1>{{ $documentTitle }}</h1>
     <p class="meta">
-        @if ($project->invoiced_at)
+        @if ($proforma)
+            {{ __('Date') }}: {{ now()->format('j F Y') }}
+        @elseif ($project->invoiced_at)
             {{ __('Invoiced') }}: {{ $project->invoiced_at->format('j F Y') }}
         @else
             {{ __('Date') }}: {{ now()->format('j F Y') }}
         @endif
     </p>
 
+    @if ($bank?->hasContactDetails())
+        <div class="issuer">
+            @if ($bank->organisation_name)
+                <p class="parties-name">{{ $bank->organisation_name }}</p>
+            @endif
+            @if ($bank->address)
+                <p class="parties-detail">{!! nl2br(e($bank->address)) !!}</p>
+            @endif
+            @if ($bank->invoiceEmail() || $bank->contact_phone)
+                <p class="parties-detail">
+                    @if ($bank->invoiceEmail())
+                        {{ __('Email') }}: {{ $bank->invoiceEmail() }}
+                    @endif
+                    @if ($bank->invoiceEmail() && $bank->contact_phone)
+                        ·
+                    @endif
+                    @if ($bank->contact_phone)
+                        {{ __('Phone') }}: {{ $bank->contact_phone }}
+                    @endif
+                </p>
+            @endif
+        </div>
+    @endif
+
+    @if ($proforma)
+        <p class="proforma-note">{{ __('This proforma invoice is a request for payment and is not a tax invoice.') }}</p>
+    @endif
+
     @include('projects.partials.document-parties', ['project' => $project])
 
     <table>
         <thead>
             <tr>
-                <th>{{ __('Description') }}</th>
+                <th>{{ __('Item') }}</th>
+                <th class="qty">{{ __('Qty') }}</th>
                 <th class="amount">{{ __('Amount') }}</th>
             </tr>
         </thead>
         <tbody>
-            <tr>
-                <td>{{ $project->description }}</td>
-                <td class="amount">{{ $project->formatMoney($project->invoice_amount) }}</td>
-            </tr>
+            @include('projects.partials.document-line-items', [
+                'project' => $project,
+                'fallbackAmount' => $project->invoice_amount,
+            ])
+            @if ($project->lineItems->count() > 1 || $project->deposit_amount || $project->payment_amount)
+                <tr>
+                    <td colspan="2">{{ __('Subtotal') }}</td>
+                    <td class="amount">{{ $project->formatMoney($project->invoicedTotal()) }}</td>
+                </tr>
+            @endif
             @if ($project->deposit_amount)
                 <tr>
-                    <td>{{ __('Deposit received') }}</td>
+                    <td colspan="2">{{ __('Deposit received') }}</td>
                     <td class="amount">− {{ $project->formatMoney($project->deposit_amount) }}</td>
                 </tr>
             @endif
             @if ($project->payment_amount)
                 <tr>
-                    <td>{{ __('Payment received') }}</td>
+                    <td colspan="2">{{ __('Payment received') }}</td>
                     <td class="amount">− {{ $project->formatMoney($project->payment_amount) }}</td>
                 </tr>
             @endif
             <tr class="total-row">
-                <td>{{ __('Balance due') }}</td>
+                <td colspan="2">{{ __('Balance due') }}</td>
                 <td class="amount">{{ $project->formatMoney($project->balanceDue()) }}</td>
             </tr>
         </tbody>
@@ -62,28 +101,25 @@
         </div>
     @endif
 
-    @if ($bank?->hasBankDetails())
-        <div class="notes" style="margin-top: 1.5rem;">
-            <strong>{{ __('Payment details') }}</strong>
-            <dl style="margin: 0.75rem 0 0; font-size: 0.875rem;">
-                @if ($bank->account_name)
-                    <div style="margin-bottom: 0.25rem;"><span style="color: #71717a;">{{ __('Account name') }}:</span> {{ $bank->account_name }}</div>
-                @endif
-                @if ($bank->bank_name)
-                    <div style="margin-bottom: 0.25rem;"><span style="color: #71717a;">{{ __('Bank') }}:</span> {{ $bank->bank_name }}</div>
-                @endif
-                @if ($bank->sort_code)
-                    <div style="margin-bottom: 0.25rem;"><span style="color: #71717a;">{{ __('Sort code') }}:</span> {{ $bank->sort_code }}</div>
-                @endif
-                @if ($bank->account_number)
-                    <div style="margin-bottom: 0.25rem;"><span style="color: #71717a;">{{ __('Account number') }}:</span> {{ $bank->account_number }}</div>
-                @endif
-                @if ($bank->iban)
-                    <div style="margin-bottom: 0.25rem;"><span style="color: #71717a;">{{ __('IBAN') }}:</span> {{ $bank->iban }}</div>
-                @endif
-            </dl>
+    @if ($bank?->hasBankDetails() || $bank?->payment_instructions)
+        <div class="bank">
+            <span class="bank-label">{{ __('Payment details') }}</span>
+            @if ($bank->hasBankDetails())
+                <p>
+                    @php
+                        $bankParts = array_filter([
+                            $bank->account_name ? __('Account name').': '.$bank->account_name : null,
+                            $bank->bank_name ? __('Bank').': '.$bank->bank_name : null,
+                            $bank->sort_code ? __('Sort code').': '.$bank->sort_code : null,
+                            $bank->account_number ? __('Account').': '.$bank->account_number : null,
+                            $bank->iban ? __('IBAN').': '.$bank->iban : null,
+                        ]);
+                    @endphp
+                    {{ implode(' · ', $bankParts) }}
+                </p>
+            @endif
             @if ($bank->payment_instructions)
-                <p style="margin: 0.75rem 0 0; white-space: pre-wrap;">{{ $bank->payment_instructions }}</p>
+                <p class="bank-instructions">{{ $bank->payment_instructions }}</p>
             @endif
         </div>
     @endif

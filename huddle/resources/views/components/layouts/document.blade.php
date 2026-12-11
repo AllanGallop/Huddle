@@ -99,12 +99,32 @@
             }
             .parties-detail { margin: 0; line-height: 1.45; }
             .parties-detail + .parties-detail { margin-top: 0.15rem; }
+            .issuer { margin: -0.75rem 0 1.5rem; font-size: 0.875rem; color: #52525b; }
             table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; }
             th, td { text-align: left; padding: 0.625rem 0; border-bottom: 1px solid #e4e4e7; vertical-align: top; }
             th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: #71717a; }
-            td.amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+            td.amount, th.amount, td.qty, th.qty { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+            td.qty, th.qty { width: 4rem; }
             .total-row td { font-weight: 600; border-top: 2px solid #287878; border-bottom: none; padding-top: 0.75rem; color: #287878; }
             .notes { white-space: pre-wrap; font-size: 0.875rem; color: #3f3f46; margin-top: 1.5rem; padding: 1rem; background: #f4f4f5; border-radius: 0.375rem; }
+            .bank {
+                margin-top: 1rem;
+                padding-top: 0.75rem;
+                border-top: 1px solid #e4e4e7;
+                font-size: 0.75rem;
+                line-height: 1.4;
+                color: #3f3f46;
+            }
+            .bank-label {
+                font-size: 0.7rem;
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                color: #71717a;
+            }
+            .bank p { margin: 0.15rem 0 0; }
+            .bank .bank-instructions { white-space: pre-wrap; }
+            .proforma-note { margin: 0 0 1.5rem; font-size: 0.75rem; color: #71717a; }
             .footer { margin-top: 3rem; font-size: 0.75rem; color: #a1a1aa; border-top: 1px solid #e4e4e7; padding-top: 1rem; }
             .toolbar {
                 display: flex;

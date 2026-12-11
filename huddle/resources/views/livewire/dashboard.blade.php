@@ -20,6 +20,17 @@
         </div>
     </div>
 
+    @if ($this->membershipDue)
+        <div class="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-700 dark:bg-zinc-900">
+            <div>
+                <p class="text-lg font-semibold text-zinc-900 dark:text-white">{{ __('Membership payment is due') }}</p>
+                <p class="mt-1 text-sm text-zinc-900 dark:text-white">{{ __('Your :period membership is :currency :amount. Update your details and pay to stay covered.', ['period' => $this->membershipDue['period'], 'currency' => $this->membershipDue['currency'], 'amount' => $this->membershipDue['amount']]) }}</p>
+                <p class="mt-1 text-sm text-zinc-900 dark:text-white">{{ $this->membershipDue['explanation'] }}</p>
+            </div>
+            <flux:button variant="primary" :href="route('membership.renew')" wire:navigate>{{ __('Update details and pay') }}</flux:button>
+        </div>
+    @endif
+
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div class="rounded-xl border border-teal-200/80 border-s-4 border-s-huddle-primary bg-gradient-to-br from-teal-50 to-white p-5 shadow-sm dark:border-teal-800/50 dark:border-s-huddle-primary dark:from-teal-950/40 dark:to-zinc-900">
             <div class="flex items-center gap-2 text-huddle-primary">

@@ -2,9 +2,10 @@
 
 namespace App\Services;
 
-use App\Models\MembershipRenewalAssignment;
+use App\Models\MembershipRenewal;
 use App\Models\User;
 use App\Notifications\UserInvitationNotification;
+use App\Services\Membership\MembershipAssignmentService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -37,10 +38,8 @@ class UserInvitationService
             }
 
             if ($membershipRenewalId !== null) {
-                MembershipRenewalAssignment::create([
-                    'user_id' => $user->id,
-                    'membership_renewal_id' => $membershipRenewalId,
-                ]);
+                $period = MembershipRenewal::query()->findOrFail($membershipRenewalId);
+                app(MembershipAssignmentService::class)->assignToUser($user, $period);
             }
 
             $token = Password::broker()->createToken($user);

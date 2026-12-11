@@ -15,13 +15,14 @@ use App\Models\UserFlags;
 use App\Notifications\UserInvitationNotification;
 use App\Services\ApplicationUpdateService;
 use App\Services\BrandingService;
+use App\Services\Membership\MembershipAssignmentService;
 use App\Services\RoleService;
 use App\Services\UserCsvInviteService;
+use App\Services\UserDataErasureService;
 use App\Services\UserInvitationService;
+use App\Support\MinorCurrency;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
@@ -78,6 +79,16 @@ class Index extends Component
 
     public string $payment_instructions = '';
 
+    public string $contact_email = '';
+
+    public string $contact_phone = '';
+
+    public string $organisation_name = '';
+
+    public string $address = '';
+
+    public string $finance_email = '';
+
     public $logoUpload = null;
 
     public $faviconUpload = null;
@@ -128,6 +139,26 @@ class Index extends Component
 
     public string $renewal_end_date = '';
 
+    public string $renewal_opens_on = '';
+
+    public string $renewal_closes_on = '';
+
+    public string $renewal_fee = '0';
+
+    public string $renewal_currency = '';
+
+    public bool $renewal_payment_required = false;
+
+    public bool $renewal_self_service = false;
+
+    public string $membership_new_fee = '20.00';
+
+    public string $membership_existing_fee = '10.00';
+
+    public int $membership_late_month = 1;
+
+    public int $membership_late_day = 31;
+
     public bool $showMembershipAssignmentModal = false;
 
     public ?int $editingMembershipAssignmentId = null;
@@ -153,7 +184,7 @@ class Index extends Component
 
     public function mount(ApplicationUpdateService $updates): void
     {
-        $this->loadBankDetails();
+        $this->loadOrganizationSettings();
         $this->installedVersion = $updates->installedVersion();
     }
 
@@ -163,7 +194,7 @@ class Index extends Component
             'people' => 'users',
             'taxonomy' => 'tags',
             'membership' => 'membership',
-            'organisation' => 'branding',
+            'organisation' => 'details',
         ];
 
         if (! isset($defaults[$section])) {
@@ -182,6 +213,7 @@ class Index extends Component
             'tags' => 'taxonomy',
             'categories' => 'taxonomy',
             'membership' => 'membership',
+            'details' => 'organisation',
             'bank' => 'organisation',
             'branding' => 'organisation',
             'updates' => 'organisation',
@@ -653,6 +685,8 @@ class Index extends Component
 
         $this->renewal_start_date = "{$this->renewal_name}-01-01";
         $this->renewal_end_date = "{$this->renewal_name}-12-31";
+        $this->renewal_opens_on = $this->renewal_start_date;
+        $this->renewal_closes_on = $this->renewal_end_date;
     }
 
     public function openCreateRenewalModal(): void
@@ -669,6 +703,12 @@ class Index extends Component
         $this->renewal_name = $renewal->name;
         $this->renewal_start_date = $renewal->start_date->format('Y-m-d');
         $this->renewal_end_date = $renewal->end_date->format('Y-m-d');
+        $this->renewal_opens_on = $renewal->opens_on?->format('Y-m-d') ?? '';
+        $this->renewal_closes_on = $renewal->closes_on?->format('Y-m-d') ?? '';
+        $this->renewal_fee = MinorCurrency::toMajorString((int) $renewal->fee_minor);
+        $this->renewal_currency = $renewal->currency;
+        $this->renewal_payment_required = (bool) $renewal->payment_required;
+        $this->renewal_self_service = (bool) $renewal->self_service_enabled;
         $this->showRenewalModal = true;
     }
 
@@ -690,12 +730,24 @@ class Index extends Component
             ],
             'renewal_start_date' => ['required', 'date'],
             'renewal_end_date' => ['required', 'date', 'after_or_equal:renewal_start_date'],
+            'renewal_opens_on' => ['nullable', 'date'],
+            'renewal_closes_on' => ['nullable', 'date', 'after_or_equal:renewal_opens_on'],
+            'renewal_fee' => ['nullable', 'numeric', 'min:0'],
+            'renewal_currency' => ['nullable', 'string', 'size:3'],
+            'renewal_payment_required' => ['boolean'],
+            'renewal_self_service' => ['boolean'],
         ]);
 
         $data = [
             'name' => $validated['renewal_name'],
             'start_date' => $validated['renewal_start_date'],
             'end_date' => $validated['renewal_end_date'],
+            'opens_on' => $validated['renewal_opens_on'] ?: null,
+            'closes_on' => $validated['renewal_closes_on'] ?: null,
+            'fee_minor' => MinorCurrency::fromMajor((string) ($validated['renewal_fee'] ?? '0')),
+            'currency' => strtoupper($validated['renewal_currency'] ?: (string) config('membership.default_currency', 'GBP')),
+            'payment_required' => $this->renewal_payment_required,
+            'self_service_enabled' => $this->renewal_self_service,
         ];
 
         if ($this->editingRenewalId) {
@@ -743,31 +795,28 @@ class Index extends Component
         $this->resetValidation();
     }
 
-    public function saveMembershipAssignment(): void
+    public function saveMembershipAssignment(MembershipAssignmentService $assignments): void
     {
         $validated = $this->validate([
             'membership_assignment_user_id' => [
                 'required',
                 'exists:users,id',
-                Rule::unique('membership_renewal_assignments', 'user_id')
-                    ->where(fn ($query) => $query->where('membership_renewal_id', $this->membership_assignment_renewal_id))
-                    ->ignore($this->editingMembershipAssignmentId),
             ],
             'membership_assignment_renewal_id' => ['required', 'exists:membership_renewals,id'],
         ]);
 
-        $data = [
-            'user_id' => $validated['membership_assignment_user_id'],
-            'membership_renewal_id' => $validated['membership_assignment_renewal_id'],
-        ];
+        $user = User::query()->findOrFail($validated['membership_assignment_user_id']);
+        $period = MembershipRenewal::query()->findOrFail($validated['membership_assignment_renewal_id']);
 
         if ($this->editingMembershipAssignmentId) {
-            MembershipRenewalAssignment::query()
-                ->findOrFail($this->editingMembershipAssignmentId)
-                ->update($data);
+            $existing = MembershipRenewalAssignment::query()->findOrFail($this->editingMembershipAssignmentId);
+            if ((int) $existing->membership_renewal_id !== (int) $period->id || (int) $existing->user_id !== (int) $user->id) {
+                $existing->delete();
+                $assignments->assignToUser($user, $period);
+            }
             session()->flash('status', __('Membership assignment updated successfully.'));
         } else {
-            MembershipRenewalAssignment::create($data);
+            $assignments->assignToUser($user, $period);
             session()->flash('status', __('Membership assigned successfully.'));
         }
 
@@ -790,6 +839,12 @@ class Index extends Component
             'renewal_name',
             'renewal_start_date',
             'renewal_end_date',
+            'renewal_opens_on',
+            'renewal_closes_on',
+            'renewal_fee',
+            'renewal_currency',
+            'renewal_payment_required',
+            'renewal_self_service',
         ]);
     }
 
@@ -910,7 +965,7 @@ class Index extends Component
             return;
         }
 
-        $erasure = app(\App\Services\UserDataErasureService::class);
+        $erasure = app(UserDataErasureService::class);
 
         if ($erasure->isPlaceholder($user)) {
             $this->addError('user', __('This system account cannot be deleted.'));
@@ -922,6 +977,27 @@ class Index extends Component
 
         unset($this->users);
         session()->flash('status', __('User deleted successfully.'));
+    }
+
+    public function saveOrganisationDetails(): void
+    {
+        $validated = $this->validate([
+            'organisation_name' => ['nullable', 'string', 'max:255'],
+            'address' => ['nullable', 'string', 'max:2000'],
+            'contact_phone' => ['nullable', 'string', 'max:50'],
+            'contact_email' => $this->optionalEmailRule($this->contact_email),
+            'finance_email' => $this->optionalEmailRule($this->finance_email),
+        ]);
+
+        $validated['organisation_name'] = $validated['organisation_name'] ?: null;
+        $validated['address'] = $validated['address'] ?: null;
+        $validated['contact_phone'] = $validated['contact_phone'] ?: null;
+        $validated['contact_email'] = $validated['contact_email'] ?: null;
+        $validated['finance_email'] = $validated['finance_email'] ?: null;
+
+        OrganizationSetting::instance()->update($validated);
+
+        session()->flash('status', __('Organisation details saved.'));
     }
 
     public function saveBankDetails(): void
@@ -1025,7 +1101,7 @@ class Index extends Component
         return OrganizationSetting::instance();
     }
 
-    protected function loadBankDetails(): void
+    protected function loadOrganizationSettings(): void
     {
         $settings = OrganizationSetting::instance();
 
@@ -1035,6 +1111,50 @@ class Index extends Component
         $this->account_number = $settings->account_number ?? '';
         $this->iban = $settings->iban ?? '';
         $this->payment_instructions = $settings->payment_instructions ?? '';
+        $this->contact_email = $settings->contact_email ?? '';
+        $this->contact_phone = $settings->contact_phone ?? '';
+        $this->organisation_name = $settings->organisation_name ?? '';
+        $this->address = $settings->address ?? '';
+        $this->finance_email = $settings->finance_email ?? '';
+        $this->membership_new_fee = MinorCurrency::toMajorString((int) $settings->membership_new_fee_minor);
+        $this->membership_existing_fee = MinorCurrency::toMajorString((int) $settings->membership_existing_fee_minor);
+        $this->membership_late_month = (int) $settings->membership_late_renewal_month;
+        $this->membership_late_day = (int) $settings->membership_late_renewal_day;
+    }
+
+    public function saveMembershipRates(): void
+    {
+        $validated = $this->validate([
+            'membership_new_fee' => ['required', 'numeric', 'min:0'],
+            'membership_existing_fee' => ['required', 'numeric', 'min:0'],
+            'membership_late_month' => ['required', 'integer', 'between:1,12'],
+            'membership_late_day' => ['required', 'integer', 'between:1,31'],
+        ]);
+
+        if (! checkdate((int) $validated['membership_late_month'], (int) $validated['membership_late_day'], 2023)) {
+            $this->addError('membership_late_day', __('Choose a date that exists in every year.'));
+
+            return;
+        }
+
+        OrganizationSetting::instance()->update([
+            'membership_new_fee_minor' => MinorCurrency::fromMajor((string) $validated['membership_new_fee']),
+            'membership_existing_fee_minor' => MinorCurrency::fromMajor((string) $validated['membership_existing_fee']),
+            'membership_late_renewal_month' => (int) $validated['membership_late_month'],
+            'membership_late_renewal_day' => (int) $validated['membership_late_day'],
+        ]);
+
+        session()->flash('status', __('Membership rates saved.'));
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function optionalEmailRule(string $value): array
+    {
+        return $value === ''
+            ? ['nullable', 'string', 'max:255']
+            : ['required', 'email', 'max:255'];
     }
 
     protected function resetUserForm(): void

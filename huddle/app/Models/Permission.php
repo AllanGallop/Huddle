@@ -21,6 +21,24 @@ class Permission extends Model
 
     public const ACCREDITATIONS_ASSIGN_VIA_EXAM = 'accreditations.assign_via_exam';
 
+    public const MEMBERS_MANAGE = 'members.manage';
+
+    public const MEMBERS_IMPORT = 'members.import';
+
+    public const MEMBERS_PAYMENTS = 'members.payments';
+
+    public const MEMBERS_ELIGIBILITY = 'members.eligibility';
+
+    public const MEMBERS_LINK = 'members.link';
+
+    public const MEMBERS_EXPORT = 'members.export';
+
+    public const GDPR_MANAGE = 'gdpr.manage';
+
+    public const GDPR_RETENTION = 'gdpr.retention';
+
+    public const REPORTS_FINANCIAL = 'reports.financial';
+
     /**
      * @return list<string>
      */
@@ -34,6 +52,15 @@ class Permission extends Model
             self::WIKI_EDIT,
             self::FORMS_MANAGE,
             self::ACCREDITATIONS_ASSIGN_VIA_EXAM,
+            self::MEMBERS_MANAGE,
+            self::MEMBERS_IMPORT,
+            self::MEMBERS_PAYMENTS,
+            self::MEMBERS_ELIGIBILITY,
+            self::MEMBERS_LINK,
+            self::MEMBERS_EXPORT,
+            self::GDPR_MANAGE,
+            self::GDPR_RETENTION,
+            self::REPORTS_FINANCIAL,
         ];
     }
 

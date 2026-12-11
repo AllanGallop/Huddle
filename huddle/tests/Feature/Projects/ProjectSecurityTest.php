@@ -5,10 +5,14 @@ namespace Tests\Feature\Projects;
 use App\Livewire\Projects\Index as ProjectsIndex;
 use App\Livewire\Projects\Show as ProjectsShow;
 use App\Models\Project;
+use App\Models\ProjectComment;
 use App\Models\ProjectImage;
+use App\Models\ProjectVolunteer;
 use App\Models\User;
+use App\Services\UserDataErasureService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -158,18 +162,18 @@ class ProjectSecurityTest extends TestCase
         $project = $this->createProjectFor($owner);
         $this->createImageFixture($project);
 
-        \App\Models\ProjectVolunteer::create([
+        ProjectVolunteer::create([
             'project_id' => $project->id,
             'user_id' => $owner->id,
         ]);
 
-        \App\Models\ProjectComment::create([
+        ProjectComment::create([
             'project_id' => $project->id,
             'user_id' => $owner->id,
             'comment' => 'Keep me from blocking delete',
         ]);
 
-        \Illuminate\Support\Facades\DB::table('project_tasks')->insert([
+        DB::table('project_tasks')->insert([
             'project_id' => $project->id,
             'user_id' => $owner->id,
             'task' => 'A task',
@@ -199,7 +203,7 @@ class ProjectSecurityTest extends TestCase
         $project = $this->createProjectFor($owner);
         $this->createImageFixture($project);
 
-        app(\App\Services\UserDataErasureService::class)->erase($owner);
+        app(UserDataErasureService::class)->erase($owner);
 
         $project = $project->fresh();
         $this->assertNotNull($project);

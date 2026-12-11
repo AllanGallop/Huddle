@@ -30,7 +30,7 @@ class UserCsvInviteTest extends TestCase
             'end_date' => '2026-12-31',
         ]);
 
-        $csv = <<<CSV
+        $csv = <<<'CSV'
 name,email,roles,tags,membership
 Jane Doe,jane@example.com,member,Mentor,2026
 CSV;
@@ -52,7 +52,7 @@ CSV;
     {
         User::factory()->create(['email' => 'existing@example.com']);
 
-        $csv = <<<CSV
+        $csv = <<<'CSV'
 name,email,roles,tags,membership
 First User,dup@example.com,member,,
 Second User,dup@example.com,member,,
@@ -83,7 +83,7 @@ CSV;
             'end_date' => '2026-12-31',
         ]);
 
-        $csv = <<<CSV
+        $csv = <<<'CSV'
 name,email,roles,tags,membership
 Alice Smith,alice@example.com,member,Committee,2026
 Bob Jones,bob@example.com,member,,2026
@@ -128,7 +128,7 @@ CSV;
 
         $admin = User::factory()->admin()->create();
 
-        $csv = <<<CSV
+        $csv = <<<'CSV'
 name,email,roles,tags,membership
 Valid User,valid@example.com,member,,
 Bad User,not-an-email,member,,

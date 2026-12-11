@@ -22,7 +22,7 @@ Assigned accreditations appear on each member's profile and on the public [Accre
 
 ## Mentors tab (admins only)
 
-For each accreditation, choose members who act as contacts (“who to ask”). Those names appear on the public [Accreditations](accreditations.md) page.
+For each accreditation, choose members who act as contacts (“who to ask”). Those names appear on the public [Accreditations](accreditations.md) page for that accreditation.
 
 ## Exams
 

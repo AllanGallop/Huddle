@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Services\Gdpr\MemberPrivacyData;
 
 class UserDataExportService
 {
@@ -13,6 +14,11 @@ class UserDataExportService
             'flags',
             'accreditationAssignments.accreditation',
             'membershipRenewalAssignments.membershipRenewal',
+            'member.assignments.membershipRenewal',
+            'member.renewals.acknowledgements',
+            'member.renewals.period',
+            'member.communicationPreferences',
+            'member.payments.adjustments',
         ]);
 
         return [
@@ -36,11 +42,10 @@ class UserDataExportService
                 'name' => $assignment->accreditation?->name,
                 'is_active' => $assignment->is_active,
             ])->values()->all(),
-            'membership_periods' => $user->membershipRenewalAssignments->map(fn ($assignment) => [
-                'period' => $assignment->membershipRenewal?->name,
-                'start_date' => $assignment->membershipRenewal?->start_date?->toDateString(),
-                'end_date' => $assignment->membershipRenewal?->end_date?->toDateString(),
-            ])->values()->all(),
+            'membership_periods' => $this->membershipPeriods($user),
+            'membership_record' => $user->member
+                ? app(MemberPrivacyData::class)->forMember($user->member, false)
+                : null,
             'project_comments' => $user->projectComments()
                 ->with('project:id,name')
                 ->get()
@@ -123,5 +128,19 @@ class UserDataExportService
         $slug = str($user->name)->slug()->toString() ?: 'user';
 
         return 'huddle-data-export-'.$slug.'-'.now()->format('Y-m-d').'.json';
+    }
+
+    /**
+     * @return list<array{period: ?string, start_date: ?string, end_date: ?string}>
+     */
+    private function membershipPeriods(User $user): array
+    {
+        $assignments = $user->member?->assignments ?? $user->membershipRenewalAssignments;
+
+        return $assignments->map(fn ($assignment) => [
+            'period' => $assignment->membershipRenewal?->name,
+            'start_date' => $assignment->membershipRenewal?->start_date?->toDateString(),
+            'end_date' => $assignment->membershipRenewal?->end_date?->toDateString(),
+        ])->values()->all();
     }
 }

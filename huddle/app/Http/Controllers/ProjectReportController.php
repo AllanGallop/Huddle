@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Mail\ProjectStatusReportMail;
+use App\Models\Project;
 use App\Models\Report;
 use App\Services\ProjectReportService;
 use Illuminate\Http\RedirectResponse;
@@ -71,7 +72,7 @@ class ProjectReportController extends Controller
             'due_date_from' => ['nullable', 'date'],
             'due_date_to' => ['nullable', 'date', 'after_or_equal:due_date_from'],
             'volunteer_filter' => ['nullable', 'in:,required,not_required'],
-            'financial_status' => ['nullable', 'in:,'.implode(',', \App\Models\Project::FINANCIAL_STATUSES)],
+            'financial_status' => ['nullable', 'in:,'.implode(',', Project::FINANCIAL_STATUSES)],
             'overdue_only' => ['nullable', 'boolean'],
             'include_comments' => ['nullable'],
         ]);

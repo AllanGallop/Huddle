@@ -16,37 +16,28 @@
     <x-accreditations-mode-nav :mode="$tab === 'mentors' ? 'mentors' : 'browse'" />
 
     <div class="rounded-xl border border-zinc-200 border-s-4 border-s-huddle-primary bg-zinc-50/80 p-4 dark:border-zinc-700 dark:border-s-huddle-primary dark:bg-zinc-800/40 sm:p-5">
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div class="w-full sm:max-w-md">
-                <flux:input
-                    wire:model.live.debounce.300ms="search"
-                    :label="__('Search')"
-                    :placeholder="$tab === 'mentors' ? __('Mentor or accreditation...') : __('Accreditation, holder, or mentor...')"
-                >
-                    <x-slot:iconLeading>
-                        <x-material-icon name="search" class="text-[1.25rem] text-zinc-400" />
-                    </x-slot:iconLeading>
-                </flux:input>
-            </div>
-
-            @if ($tab === 'browse' && $this->accreditations->isNotEmpty())
-                <div class="flex flex-wrap gap-2">
-                    <flux:button variant="ghost" size="sm" wire:click="expandAll">
-                        {{ __('Expand all') }}
-                    </flux:button>
-                    <flux:button variant="ghost" size="sm" wire:click="collapseAll" :disabled="$expandedIds === []">
-                        {{ __('Collapse all') }}
-                    </flux:button>
-                </div>
+        <div class="w-full sm:max-w-md">
+            <flux:input
+                wire:model.live.debounce.300ms="search"
+                :label="__('Search')"
+                :placeholder="$tab === 'mentors' ? __('Mentor or accreditation...') : __('Accreditation, holder, or mentor...')"
+            >
+                <x-slot:iconLeading>
+                    <x-material-icon name="search" class="text-[1.25rem] text-zinc-400" />
+                </x-slot:iconLeading>
+            </flux:input>
+        </div>
+        <div class="mt-3 space-y-1 text-sm text-zinc-500">
+            @if ($tab === 'mentors')
+                <p>{{ trans_choice(':count mentor|:count mentors', $this->mentors->count(), ['count' => $this->mentors->count()]) }}</p>
+            @else
+                <p>{{ trans_choice(':count accreditation|:count accreditations', $this->accreditations->total(), ['count' => $this->accreditations->total()]) }}</p>
+                <p class="flex items-center gap-2">
+                    <span class="inline-block h-3 w-1 rounded-full bg-huddle-comp" aria-hidden="true"></span>
+                    {{ __('Highlighted rows are accreditations you currently hold.') }}
+                </p>
             @endif
         </div>
-        <flux:text class="mt-3 text-sm text-zinc-500">
-            @if ($tab === 'mentors')
-                {{ trans_choice(':count mentor|:count mentors', $this->mentors->count(), ['count' => $this->mentors->count()]) }}
-            @else
-                {{ trans_choice(':count accreditation|:count accreditations', $this->accreditations->count(), ['count' => $this->accreditations->count()]) }}
-            @endif
-        </flux:text>
     </div>
 
     @if ($tab === 'mentors')
@@ -87,10 +78,13 @@
                             </flux:text>
                             <div class="flex flex-wrap gap-1.5">
                                 @foreach ($mentor->mentoredAccreditations as $accreditation)
-                                    <x-user-flag-badge
-                                        :name="$accreditation->name"
+                                    <a
+                                        href="{{ route('accreditations.show', $accreditation) }}"
+                                        wire:navigate
                                         wire:key="mentor-{{ $mentor->id }}-acc-{{ $accreditation->id }}"
-                                    />
+                                    >
+                                        <x-user-flag-badge :name="$accreditation->name" />
+                                    </a>
                                 @endforeach
                             </div>
                         </div>
@@ -111,118 +105,88 @@
             </flux:text>
         </div>
     @else
-        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            @foreach ($this->accreditations as $accreditation)
-                @php
-                    $isExpanded = $this->isExpanded($accreditation->id);
-                    $previewMentors = $accreditation->mentors->take(3);
-                    $extraMentors = max(0, $accreditation->mentors_count - $previewMentors->count());
-                @endphp
-                <article
-                    wire:key="public-acc-{{ $accreditation->id }}"
-                    @class([
-                        'flex flex-col overflow-hidden rounded-xl border border-s-4 bg-white shadow-sm transition dark:bg-zinc-900 dark:shadow-none',
-                        'border-zinc-200 border-s-huddle-primary dark:border-zinc-700' => ! $isExpanded,
-                        'border-huddle-primary/40 border-s-huddle-primary ring-1 ring-huddle-primary/20 dark:border-teal-800/60' => $isExpanded,
-                        'sm:col-span-2 xl:col-span-3' => $isExpanded,
-                    ])
-                >
-                    <button
-                        type="button"
-                        wire:click="toggle({{ $accreditation->id }})"
-                        class="flex flex-1 flex-col gap-3 p-5 text-start transition hover:bg-teal-50/40 dark:hover:bg-teal-950/20"
-                    >
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="min-w-0 space-y-1">
-                                <h2 class="font-semibold text-zinc-900 dark:text-white">{{ $accreditation->name }}</h2>
-                                @if ($accreditation->description)
-                                    <p @class([
-                                        'text-sm text-zinc-500',
-                                        'line-clamp-2' => ! $isExpanded,
-                                    ])>
-                                        {{ $accreditation->description }}
-                                    </p>
-                                @endif
-                            </div>
-                            <x-material-icon
-                                name="{{ $isExpanded ? 'expand_less' : 'expand_more' }}"
-                                class="shrink-0 text-[1.5rem] text-zinc-400"
-                            />
-                        </div>
+        <div class="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
+            <flux:table>
+                <flux:table.columns>
+                    <flux:table.column sortable :sorted="$sortBy === 'name'" :direction="$sortBy === 'name' ? $sortDirection : null" wire:click="sort('name')" class="min-w-[12rem] border-s-4 border-s-transparent">
+                        {{ __('Accreditation') }}
+                    </flux:table.column>
+                    <flux:table.column sortable :sorted="$sortBy === 'holders'" :direction="$sortBy === 'holders' ? $sortDirection : null" wire:click="sort('holders')">
+                        {{ __('Holders') }}
+                    </flux:table.column>
+                    <flux:table.column sortable :sorted="$sortBy === 'mentors'" :direction="$sortBy === 'mentors' ? $sortDirection : null" wire:click="sort('mentors')" class="hidden sm:table-cell">
+                        {{ __('Mentors') }}
+                    </flux:table.column>
+                    <flux:table.column sortable :sorted="$sortBy === 'held'" :direction="$sortBy === 'held' ? $sortDirection : null" wire:click="sort('held')">
+                        {{ __('Yours') }}
+                    </flux:table.column>
+                </flux:table.columns>
 
-                        <div class="mt-auto flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-zinc-100 pt-3 dark:border-zinc-800">
-                            <span class="inline-flex items-center gap-1 rounded-full bg-huddle-primary/10 px-2.5 py-1 text-xs font-medium text-huddle-primary">
-                                <x-material-icon name="groups" class="text-[0.875rem]" />
-                                {{ trans_choice(':count holder|:count holders', $accreditation->active_holders_count, ['count' => $accreditation->active_holders_count]) }}
-                            </span>
-                            <span class="inline-flex items-center gap-1 rounded-full bg-huddle-accent/10 px-2.5 py-1 text-xs font-medium text-fuchsia-800 dark:text-huddle-accent">
-                                <x-material-icon name="supervisor_account" class="text-[0.875rem]" />
-                                {{ trans_choice(':count mentor|:count mentors', $accreditation->mentors_count, ['count' => $accreditation->mentors_count]) }}
-                            </span>
-                            @if ($previewMentors->isNotEmpty() && ! $isExpanded)
-                                <div class="ms-auto flex items-center gap-2">
-                                    <span class="text-xs font-medium text-zinc-500">{{ __('Ask') }}</span>
-                                    <div class="flex items-center -space-x-1.5">
-                                        @foreach ($previewMentors as $mentor)
-                                            <span
-                                                wire:key="acc-{{ $accreditation->id }}-mentor-preview-{{ $mentor->id }}"
-                                                class="relative rounded-lg ring-2 ring-white dark:ring-zinc-900"
-                                                title="{{ $mentor->name }}"
-                                            >
-                                                <x-user-avatar :user="$mentor" size="sm" />
-                                            </span>
-                                        @endforeach
-                                    </div>
-                                    @if ($extraMentors > 0)
-                                        <span class="text-xs text-zinc-500">+{{ $extraMentors }}</span>
+                <flux:table.rows>
+                    @foreach ($this->accreditations as $accreditation)
+                        @php
+                            $held = (bool) $accreditation->held_by_me;
+                        @endphp
+                        <flux:table.row
+                            wire:key="accreditation-{{ $accreditation->id }}"
+                            wire:click="viewAccreditation({{ $accreditation->id }})"
+                            @class([
+                                'cursor-pointer transition',
+                                'bg-huddle-comp/20 hover:bg-huddle-comp/30 dark:bg-huddle-comp/15 dark:hover:bg-huddle-comp/25' => $held,
+                                'hover:bg-zinc-50 dark:hover:bg-zinc-800/60' => ! $held,
+                            ])
+                        >
+                            <flux:table.cell variant="strong" @class([
+                                'max-w-md border-s-4 ps-3',
+                                'border-s-huddle-comp' => $held,
+                                'border-s-transparent' => ! $held,
+                            ])>
+                                <div class="min-w-0">
+                                    <a
+                                        href="{{ route('accreditations.show', $accreditation) }}"
+                                        wire:navigate
+                                        wire:click.stop
+                                        class="font-medium text-zinc-900 hover:underline dark:text-white"
+                                    >
+                                        {{ $accreditation->name }}
+                                    </a>
+                                    @if (filled($accreditation->description))
+                                        <p class="mt-0.5 line-clamp-1 text-sm text-zinc-500">{{ $accreditation->description }}</p>
                                     @endif
                                 </div>
-                            @endif
-                        </div>
-                    </button>
+                            </flux:table.cell>
+                            <flux:table.cell>
+                                <span class="inline-flex items-center gap-1 text-sm">
+                                    <x-material-icon name="groups" class="text-[1rem] text-huddle-primary" />
+                                    {{ $accreditation->active_holders_count }}
+                                </span>
+                            </flux:table.cell>
+                            <flux:table.cell class="hidden sm:table-cell">
+                                <span class="inline-flex items-center gap-1 text-sm">
+                                    <x-material-icon name="supervisor_account" class="text-[1rem] text-huddle-accent" />
+                                    {{ $accreditation->mentors_count }}
+                                </span>
+                            </flux:table.cell>
+                            <flux:table.cell>
+                                @if ($held)
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-huddle-comp/30 px-2 py-0.5 text-xs font-medium text-lime-950 dark:text-lime-100">
+                                        <x-material-icon name="verified" class="text-[0.875rem]" />
+                                        {{ __('Yes') }}
+                                    </span>
+                                @else
+                                    <span class="text-zinc-400">—</span>
+                                @endif
+                            </flux:table.cell>
+                        </flux:table.row>
+                    @endforeach
+                </flux:table.rows>
+            </flux:table>
 
-                    @if ($isExpanded)
-                        <div class="grid gap-6 border-t border-zinc-200 bg-zinc-50/80 px-5 py-5 dark:border-zinc-700 dark:bg-zinc-800/40 sm:grid-cols-2">
-                            <div>
-                                <flux:heading size="sm" class="mb-3 inline-flex items-center gap-2">
-                                    <x-material-icon name="groups" class="text-[1.125rem] text-huddle-primary" />
-                                    {{ __('Holders') }}
-                                </flux:heading>
-                                @if ($accreditation->assignments->isEmpty())
-                                    <flux:text class="text-sm">{{ __('No active holders yet.') }}</flux:text>
-                                @else
-                                    <ul class="grid gap-2 sm:grid-cols-2">
-                                        @foreach ($accreditation->assignments->sortBy('user.name') as $assignment)
-                                            <li class="flex items-center gap-2 rounded-lg bg-white px-2 py-1.5 text-sm dark:bg-zinc-900">
-                                                <x-user-avatar :user="$assignment->user" size="sm" />
-                                                <x-user-link :user="$assignment->user" />
-                                            </li>
-                                        @endforeach
-                                    </ul>
-                                @endif
-                            </div>
-                            <div>
-                                <flux:heading size="sm" class="mb-3 inline-flex items-center gap-2">
-                                    <x-material-icon name="supervisor_account" class="text-[1.125rem] text-huddle-accent" />
-                                    {{ __('Who to ask') }}
-                                </flux:heading>
-                                @if ($accreditation->mentors->isEmpty())
-                                    <flux:text class="text-sm">{{ __('No mentors listed for this accreditation.') }}</flux:text>
-                                @else
-                                    <ul class="grid gap-2 sm:grid-cols-2">
-                                        @foreach ($accreditation->mentors as $mentor)
-                                            <li class="flex items-center gap-2 rounded-lg bg-white px-2 py-1.5 text-sm dark:bg-zinc-900">
-                                                <x-user-avatar :user="$mentor" size="sm" />
-                                                <x-user-link :user="$mentor" />
-                                            </li>
-                                        @endforeach
-                                    </ul>
-                                @endif
-                            </div>
-                        </div>
-                    @endif
-                </article>
-            @endforeach
+            @if ($this->accreditations->hasPages())
+                <div class="border-t border-zinc-200 px-4 py-3 dark:border-zinc-700">
+                    {{ $this->accreditations->links() }}
+                </div>
+            @endif
         </div>
     @endif
 </div>

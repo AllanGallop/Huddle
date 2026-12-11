@@ -6,6 +6,7 @@ use App\Models\Event;
 use App\Models\EventComment;
 use App\Models\EventVolunteer;
 use App\Models\Form;
+use App\Models\Member;
 use App\Models\Project;
 use App\Models\ProjectComment;
 use App\Models\ProjectVolunteer;
@@ -40,7 +41,13 @@ class UserDataErasureService
 
             $user->flags()->detach();
             $user->accreditationAssignments()->delete();
-            $user->membershipRenewalAssignments()->delete();
+
+            $member = Member::query()->where('user_id', $user->id)->first();
+
+            if ($member !== null) {
+                $member->assignments()->update(['user_id' => null]);
+                $member->forceFill(['user_id' => null])->save();
+            }
 
             DB::table('project_tasks')->where('user_id', $user->id)->delete();
 

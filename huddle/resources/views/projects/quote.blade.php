@@ -24,18 +24,19 @@
     <table>
         <thead>
             <tr>
-                <th>{{ __('Description') }}</th>
+                <th>{{ __('Item') }}</th>
+                <th class="qty">{{ __('Qty') }}</th>
                 <th class="amount">{{ __('Amount') }}</th>
             </tr>
         </thead>
         <tbody>
-            <tr>
-                <td>{{ $project->description }}</td>
-                <td class="amount">{{ $project->formatMoney($project->quote_amount) }}</td>
-            </tr>
+            @include('projects.partials.document-line-items', [
+                'project' => $project,
+                'fallbackAmount' => $project->quote_amount,
+            ])
             <tr class="total-row">
-                <td>{{ __('Quote total') }}</td>
-                <td class="amount">{{ $project->formatMoney($project->quote_amount) }}</td>
+                <td colspan="2">{{ __('Quote total') }}</td>
+                <td class="amount">{{ $project->formatMoney($project->quotedTotal()) }}</td>
             </tr>
         </tbody>
     </table>

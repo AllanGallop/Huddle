@@ -199,37 +199,37 @@ function e(string $value): string
             <span class="step <?= $step === 'complete' ? 'active' : '' ?>">4. Finish</span>
         </div>
 
-        <?php foreach ($errors as $error): ?>
+        <?php foreach ($errors as $error) { ?>
             <div class="alert error"><?= e($error) ?></div>
-        <?php endforeach; ?>
+        <?php } ?>
 
-        <?php if ($step === 'requirements'): ?>
+        <?php if ($step === 'requirements') { ?>
             <h2>Environment checks</h2>
-            <?php foreach ($requirements['checks'] as $check): ?>
+            <?php foreach ($requirements['checks'] as $check) { ?>
                 <div class="check">
                     <span><?= e($check['label']) ?></span>
                     <span class="<?= $check['ok'] ? 'ok' : 'bad' ?>"><?= e($check['message']) ?></span>
                 </div>
-            <?php endforeach; ?>
+            <?php } ?>
 
             <div class="actions">
-                <?php if ($requirements['ok']): ?>
+                <?php if ($requirements['ok']) { ?>
                     <a class="btn" href="setup.php?step=database">Continue</a>
-                <?php else: ?>
+                <?php } else { ?>
                     <span class="muted">Fix the issues above, then refresh this page.</span>
-                <?php endif; ?>
+                <?php } ?>
             </div>
-        <?php endif; ?>
+        <?php } ?>
 
-        <?php if ($step === 'database'): ?>
+        <?php if ($step === 'database') { ?>
             <?php
             $dbConnection = $_POST['db_connection'] ?? $setupDbDefaults['connection'];
             ?>
             <h2>Database configuration</h2>
             <p class="muted">Application URL detected as <strong><?= e($appUrl) ?></strong>.</p>
-            <?php if ($setupDbHint): ?>
+            <?php if ($setupDbHint) { ?>
                 <div class="alert success"><?= e($setupDbHint) ?></div>
-            <?php endif; ?>
+            <?php } ?>
 
             <form method="post" action="setup.php">
                 <input type="hidden" name="_token" value="<?= e($csrf) ?>">
@@ -277,21 +277,21 @@ function e(string $value): string
                     <button class="btn" type="submit">Install database</button>
                 </div>
             </form>
-        <?php endif; ?>
+        <?php } ?>
 
-        <?php if ($step === 'admin'): ?>
+        <?php if ($step === 'admin') { ?>
             <h2>Administrator account</h2>
             <p class="muted">Create the first administrator account.</p>
 
-            <?php if ($messages !== []): ?>
+            <?php if ($messages !== []) { ?>
                 <div class="alert success">
                     <ul class="log">
-                        <?php foreach ($messages as $message): ?>
+                        <?php foreach ($messages as $message) { ?>
                             <li><?= e($message) ?></li>
-                        <?php endforeach; ?>
+                        <?php } ?>
                     </ul>
                 </div>
-            <?php endif; ?>
+            <?php } ?>
 
             <form method="post" action="setup.php">
                 <input type="hidden" name="_token" value="<?= e($csrf) ?>">
@@ -320,26 +320,26 @@ function e(string $value): string
                     <button class="btn" type="submit">Create admin and finish</button>
                 </div>
             </form>
-        <?php endif; ?>
+        <?php } ?>
 
-        <?php if ($step === 'complete' && $readiness): ?>
+        <?php if ($step === 'complete' && $readiness) { ?>
             <h2>Readiness check</h2>
-            <?php foreach ($readiness['checks'] as $check): ?>
+            <?php foreach ($readiness['checks'] as $check) { ?>
                 <div class="check">
                     <span><?= e($check['label']) ?></span>
                     <span class="<?= $check['ok'] ? 'ok' : (($check['required'] ?? true) ? 'bad' : 'warn') ?>"><?= e($check['message']) ?></span>
                 </div>
-            <?php endforeach; ?>
+            <?php } ?>
 
             <div class="actions">
-                <?php if ($readiness['ok']): ?>
+                <?php if ($readiness['ok']) { ?>
                     <?php $installer->disableSetupRedirect(); ?>
                     <a class="btn" href="/login">Go to login</a>
-                <?php else: ?>
+                <?php } else { ?>
                     <span class="muted">Resolve the failed checks, then refresh or re-run setup.</span>
-                <?php endif; ?>
+                <?php } ?>
             </div>
-        <?php endif; ?>
+        <?php } ?>
     </div>
 </div>
 <script>

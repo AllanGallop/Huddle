@@ -144,6 +144,17 @@
         <nav class="flex gap-1 border-b border-zinc-200 dark:border-zinc-700" aria-label="{{ __('Organisation') }}">
             <button
                 type="button"
+                wire:click="setTab('details')"
+                @class([
+                    'px-3 py-2 text-sm font-medium transition border-b-2 -mb-px',
+                    'border-huddle-primary text-huddle-primary' => $activeTab === 'details',
+                    'border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200' => $activeTab !== 'details',
+                ])
+            >
+                {{ __('Details') }}
+            </button>
+            <button
+                type="button"
                 wire:click="setTab('branding')"
                 @class([
                     'px-3 py-2 text-sm font-medium transition border-b-2 -mb-px',
@@ -500,6 +511,29 @@
     @endif
 
     @if ($activeTab === 'membership')
+        <form wire:submit="saveMembershipRates" class="space-y-4 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900 sm:p-5">
+            <div>
+                <flux:heading size="lg">{{ __('Membership rates') }}</flux:heading>
+                <flux:text class="mt-1 text-sm">{{ __('New members pay the higher rate. Someone who belonged to an earlier membership year pays the returning rate, unless they renew after the date below.') }}</flux:text>
+            </div>
+            @if (session('status'))
+                <div class="rounded-lg border border-huddle-comp/40 bg-huddle-comp/10 px-4 py-3 text-sm">{{ session('status') }}</div>
+            @endif
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <flux:input wire:model="membership_new_fee" :label="__('New member fee')" inputmode="decimal" required />
+                <flux:input wire:model="membership_existing_fee" :label="__('Returning member fee')" inputmode="decimal" required />
+                <flux:select wire:model="membership_late_month" :label="__('Late renewal month')">
+                    @foreach (range(1, 12) as $month)
+                        <option value="{{ $month }}">{{ \Illuminate\Support\Carbon::createFromDate(2023, $month, 1)->format('F') }}</option>
+                    @endforeach
+                </flux:select>
+                <flux:input wire:model="membership_late_day" type="number" min="1" max="31" :label="__('Late renewal day')" required />
+            </div>
+            <flux:text class="text-sm">{{ __('Fees use :currency. A returning member who renews after this day in the membership year pays the new member fee.', ['currency' => config('membership.default_currency')]) }}</flux:text>
+            @error('membership_late_day') <flux:text class="text-sm text-red-600">{{ $message }}</flux:text> @enderror
+            <flux:button type="submit" variant="primary">{{ __('Save rates') }}</flux:button>
+        </form>
+
         <nav class="flex gap-1 rounded-lg border border-zinc-200 bg-zinc-50 p-1 dark:border-zinc-700 dark:bg-zinc-800/60" aria-label="{{ __('Membership sections') }}">
             <button
                 type="button"
@@ -564,12 +598,18 @@
                                         <td class="hidden px-5 py-3 text-zinc-600 dark:text-zinc-300 sm:table-cell">{{ $renewal->start_date->format('j M Y') }}</td>
                                         <td class="hidden px-5 py-3 text-zinc-600 dark:text-zinc-300 sm:table-cell">{{ $renewal->end_date->format('j M Y') }}</td>
                                         <td class="px-5 py-3">
+                                            @php $periodStatus = $renewal->periodStatus(); @endphp
                                             <span @class([
                                                 'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium',
-                                                'bg-huddle-comp/20 text-huddle-comp' => $renewal->isCurrent(),
-                                                'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300' => ! $renewal->isCurrent(),
+                                                'bg-huddle-comp/20 text-huddle-comp' => $periodStatus === 'current',
+                                                'bg-amber-500/15 text-amber-800 dark:text-amber-200' => $periodStatus === 'upcoming',
+                                                'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300' => $periodStatus === 'past',
                                             ])>
-                                                {{ $renewal->isCurrent() ? __('Current') : __('Past') }}
+                                                {{ match ($periodStatus) {
+                                                    'current' => __('Current'),
+                                                    'upcoming' => __('Upcoming'),
+                                                    default => __('Past'),
+                                                } }}
                                             </span>
                                         </td>
                                         <td class="px-5 py-3 text-zinc-600 dark:text-zinc-300">{{ $renewal->assignments_count }}</td>
@@ -733,6 +773,35 @@
                         {{ __('Reset to defaults') }}
                     </flux:button>
                 </div>
+            </form>
+        </div>
+    @endif
+
+    @if ($activeTab === 'details')
+        <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900 sm:p-6">
+            <flux:heading size="lg" class="inline-flex items-center gap-2">
+                <x-material-icon name="apartment" class="text-[1.375rem] text-huddle-primary" />
+                {{ __('Organisation details') }}
+            </flux:heading>
+            <flux:text class="mt-1">{{ __('Name and contact details shown on invoices and proforma invoices.') }}</flux:text>
+
+            <form wire:submit="saveOrganisationDetails" class="mt-6 space-y-5">
+                <flux:input wire:model="organisation_name" :label="__('Organisation name')" />
+                <flux:textarea wire:model="address" :label="__('Address')" rows="3" />
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <flux:input wire:model="contact_email" type="email" :label="__('Contact email')" />
+                    <flux:input wire:model="contact_phone" type="tel" :label="__('Phone')" />
+                    <flux:input wire:model="finance_email" type="email" :label="__('Finance email')" class="sm:col-span-2" />
+                </div>
+                <flux:text class="text-xs text-zinc-500">{{ __('Finance email is used on invoices. If it is empty, the contact email is used instead.') }}</flux:text>
+
+                <flux:button type="submit" variant="primary">
+                    <span class="inline-flex items-center gap-2">
+                        <x-material-icon name="save" class="text-[1.25rem]" />
+                        {{ __('Save organisation details') }}
+                    </span>
+                </flux:button>
             </form>
         </div>
     @endif
@@ -1134,6 +1203,12 @@ Jane Doe,jane@example.com,member,Mentor;Committee,2026</pre>
             <flux:input wire:model.live="renewal_name" :label="__('Period')" placeholder="2026" required />
             <flux:input wire:model="renewal_start_date" type="date" :label="__('Start date')" required />
             <flux:input wire:model="renewal_end_date" type="date" :label="__('End date')" required />
+            <flux:input wire:model="renewal_opens_on" type="date" :label="__('Renewal opens')" />
+            <flux:input wire:model="renewal_closes_on" type="date" :label="__('Renewal closes')" />
+            <flux:text class="text-sm">{{ __('The fee charged is the membership rate: new members and late renewals pay the new member fee, and earlier renewals pay the returning fee.') }}</flux:text>
+            <flux:input wire:model="renewal_currency" :label="__('Currency')" maxlength="3" />
+            <flux:checkbox wire:model="renewal_payment_required" :label="__('Payment required')" />
+            <flux:checkbox wire:model="renewal_self_service" :label="__('Self-service renewal enabled')" />
 
             <div class="flex justify-end gap-2">
                 <flux:button type="button" variant="ghost" wire:click="closeRenewalModal">{{ __('Cancel') }}</flux:button>

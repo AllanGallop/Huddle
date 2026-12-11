@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Mentors;
 
+use App\Livewire\Mentors\Index;
 use App\Models\Accreditation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -46,7 +47,7 @@ class MentorsAccessTest extends TestCase
 
         $this->actingAs($mentor);
 
-        Livewire::test(\App\Livewire\Mentors\Index::class)
+        Livewire::test(Index::class)
             ->call('openCreateAccreditationModal')
             ->set('accreditation_name', 'First Aid')
             ->set('accreditation_description', 'Basic first aid training')
@@ -56,7 +57,7 @@ class MentorsAccessTest extends TestCase
         $accreditation = Accreditation::query()->where('name', 'First Aid')->first();
         $this->assertNotNull($accreditation);
 
-        Livewire::test(\App\Livewire\Mentors\Index::class)
+        Livewire::test(Index::class)
             ->call('setTab', 'assignments')
             ->call('openCreateAssignmentModal')
             ->set('assignment_user_id', $member->id)
@@ -82,7 +83,7 @@ class MentorsAccessTest extends TestCase
         ]);
 
         Livewire::actingAs($admin)
-            ->test(\App\Livewire\Mentors\Index::class)
+            ->test(Index::class)
             ->call('setTab', 'mentors')
             ->call('openEditMentorsModal', $accreditation->id)
             ->set('assignedMentorIds', [$mentorContact->id])

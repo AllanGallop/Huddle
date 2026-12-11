@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -440,7 +441,7 @@ class Installer
             return;
         }
 
-        if (function_exists('app') && app() instanceof \Illuminate\Foundation\Application) {
+        if (function_exists('app') && app() instanceof Application) {
             if (! app()->hasBeenBootstrapped()) {
                 app()->make(Kernel::class)->bootstrap();
             }

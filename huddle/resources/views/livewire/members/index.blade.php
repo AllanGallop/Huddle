@@ -107,18 +107,18 @@
                                         <span @class([
                                             'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium',
                                             'bg-huddle-comp/20 text-huddle-comp' => $status === 'active',
+                                            'bg-amber-500/15 text-amber-800 dark:text-amber-200' => $status === 'restricted',
                                             'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300' => $status === 'expired',
                                         ])>
                                             @if ($status === 'active')
                                                 {{ __('Active') }}
-                                                @if ($latestMembership)
-                                                    <span class="ms-1 opacity-80">({{ $latestMembership->membershipRenewal->name }})</span>
-                                                @endif
+                                            @elseif ($status === 'restricted')
+                                                {{ __('Restricted') }}
                                             @else
                                                 {{ __('Expired') }}
-                                                @if ($latestMembership)
-                                                    <span class="ms-1 opacity-80">({{ $latestMembership->membershipRenewal->name }})</span>
-                                                @endif
+                                            @endif
+                                            @if ($latestMembership)
+                                                <span class="ms-1 opacity-80">({{ $latestMembership->membershipRenewal->name }})</span>
                                             @endif
                                         </span>
                                     @endif
