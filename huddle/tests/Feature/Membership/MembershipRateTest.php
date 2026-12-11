@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Membership\MemberRegistrar;
 use App\Services\Membership\MembershipAssignmentService;
 use App\Services\Membership\MembershipRate;
+use App\Services\Membership\RenewalService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
@@ -36,6 +37,56 @@ class MembershipRateTest extends TestCase
         $this->assertSame('returning', $rates->quote($returning, $year, Carbon::parse('2026-01-31'))['reason']);
         $this->assertSame(2000, $rates->quote($returning, $year, Carbon::parse('2026-02-01'))['amount_minor']);
         $this->assertSame('late_renewal', $rates->quote($returning, $year, Carbon::parse('2026-02-01'))['reason']);
+    }
+
+    public function test_an_open_next_year_uses_the_returning_rate_before_its_late_date(): void
+    {
+        Carbon::setTestNow('2026-12-11');
+        $current = $this->period('2026', '2026-01-01', '2026-12-31');
+        $current->forceFill([
+            'opens_on' => '2025-12-01',
+            'closes_on' => '2026-01-31',
+            'self_service_enabled' => false,
+        ])->save();
+        $next = $this->period('2027', '2027-01-01', '2027-12-31');
+        $next->forceFill([
+            'opens_on' => '2026-12-11',
+            'closes_on' => '2027-01-31',
+            'self_service_enabled' => true,
+            'payment_required' => true,
+        ])->save();
+        $member = app(MemberRegistrar::class)->create(['name' => 'Renewing']);
+        app(MembershipAssignmentService::class)->assign($member, $current);
+
+        $payable = app(MembershipRate::class)->payablePeriod();
+
+        $this->assertSame($next->id, $payable->id);
+        $quote = app(MembershipRate::class)->quote($member, $payable);
+        $this->assertSame('returning', $quote['reason']);
+        $this->assertSame(1000, $quote['amount_minor']);
+    }
+
+    public function test_register_shows_the_open_year_when_the_current_year_did_not_take_payment(): void
+    {
+        Carbon::setTestNow('2026-12-11');
+        $admin = User::factory()->admin()->create();
+        $current = $this->period('2026', '2026-01-01', '2026-12-31');
+        $next = $this->period('2027', '2027-01-01', '2027-12-31');
+        $next->forceFill([
+            'opens_on' => '2026-12-11',
+            'closes_on' => '2027-01-31',
+            'self_service_enabled' => true,
+            'payment_required' => true,
+        ])->save();
+        $record = app(MemberRegistrar::class)->create(['name' => 'Next Year Payer']);
+        app(MembershipAssignmentService::class)->assign($record, $current);
+        app(RenewalService::class)->markPaid($record, $next->fresh(), $admin, 'cash');
+
+        Livewire::actingAs($admin)
+            ->test(MemberRegister::class)
+            ->assertSee('2027')
+            ->assertSee('Paid')
+            ->assertDontSee('Unpaid');
     }
 
     public function test_admin_can_change_the_global_rates(): void

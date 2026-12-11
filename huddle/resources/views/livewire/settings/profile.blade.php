@@ -84,7 +84,29 @@
 
         <div>
             <flux:heading size="lg">{{ __('Your membership') }}</flux:heading>
-            <flux:text class="mt-1">{{ __('Membership period, tags, and accreditations on your account. Contact an administrator or mentor to request changes.') }}</flux:text>
+            <flux:text class="mt-1">{{ __('Membership period, tags, and accreditations on your account. Tags and accreditations are changed by an administrator.') }}</flux:text>
+
+            @if (auth()->user()->member)
+                <form wire:submit="updateMemberDetails" class="mt-6 space-y-4">
+                    <flux:heading size="lg">{{ __('Membership details') }}</flux:heading>
+                    <flux:text>{{ __('Update the contact details held on your membership.') }}</flux:text>
+                    <flux:input wire:model="telephone" :label="__('Telephone')" autocomplete="tel" />
+                    <flux:input wire:model="date_of_birth" type="date" :label="__('Date of birth')" />
+                    <flux:input wire:model="address_line_1" :label="__('Address line 1')" autocomplete="address-line1" />
+                    <flux:input wire:model="address_line_2" :label="__('Address line 2')" autocomplete="address-line2" />
+                    <flux:input wire:model="locality" :label="__('Town or city')" autocomplete="address-level2" />
+                    <flux:input wire:model="region" :label="__('Region')" autocomplete="address-level1" />
+                    <flux:input wire:model="postal_code" :label="__('Postcode')" autocomplete="postal-code" />
+                    <flux:input wire:model="country" :label="__('Country')" autocomplete="country-name" />
+                    <flux:input wire:model="emergency_contact_name" :label="__('Emergency contact')" />
+                    <flux:input wire:model="emergency_contact_relationship" :label="__('Relationship')" />
+                    <flux:input wire:model="emergency_contact_telephone" :label="__('Emergency telephone')" autocomplete="tel" />
+                    <div class="flex items-center gap-4">
+                        <flux:button variant="primary" type="submit">{{ __('Save membership details') }}</flux:button>
+                        <x-action-message on="profile-updated">{{ __('Saved.') }}</x-action-message>
+                    </div>
+                </form>
+            @endif
 
             <x-user-membership :user="$this->membership" class="mt-6 rounded-xl border border-zinc-200 bg-zinc-50 p-5 dark:border-zinc-700 dark:bg-zinc-800/50" />
         </div>

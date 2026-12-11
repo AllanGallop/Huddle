@@ -61,7 +61,7 @@ Verification creates an account or links the account that is already signed in. 
 
 ## Renewal
 
-The payment page uses the membership year that covers today, or the next year that is open for renewal. The steps are stored on one renewal row per member and period: confirm details, acknowledge the current required documents, confirm the fee and any optional donation, then pay. A successful payment marks that year as paid.
+The payment page uses the membership year whose renewal window is open. A closed year is not offered, even when today still falls inside it. The steps are stored on one renewal row per member and period: confirm details, acknowledge the current required documents, confirm the fee and any optional donation, then pay. A successful payment marks that year as paid.
 
 Membership rules, a code of conduct, and a privacy notice are administrator-managed documents with an identifier, version, and body or URL. The optional communications preference is separate, unchecked, and not required. Assisted completion stores the acting user and how the member confirmed the declaration. The application does not record an acknowledgement with no actor.
 

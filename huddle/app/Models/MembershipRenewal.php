@@ -69,6 +69,24 @@ class MembershipRenewal extends Model
         return $this->covers();
     }
 
+    /**
+     * @return 'current'|'upcoming'|'past'
+     */
+    public function periodStatus(?Carbon $on = null): string
+    {
+        $day = ($on ?? now())->copy()->startOfDay();
+
+        if ($this->start_date !== null && $this->start_date->gt($day)) {
+            return 'upcoming';
+        }
+
+        if ($this->covers($on)) {
+            return 'current';
+        }
+
+        return 'past';
+    }
+
     public function isOpenForRenewal(?Carbon $on = null): bool
     {
         if (! $this->self_service_enabled || $this->opens_on === null || $this->closes_on === null) {

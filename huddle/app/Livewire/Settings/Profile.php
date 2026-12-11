@@ -3,6 +3,7 @@
 namespace App\Livewire\Settings;
 
 use App\Concerns\ProfileValidationRules;
+use App\Services\Membership\MemberRegistrar;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
@@ -20,6 +21,28 @@ class Profile extends Component
 
     public string $email = '';
 
+    public string $telephone = '';
+
+    public string $date_of_birth = '';
+
+    public string $address_line_1 = '';
+
+    public string $address_line_2 = '';
+
+    public string $locality = '';
+
+    public string $region = '';
+
+    public string $postal_code = '';
+
+    public string $country = '';
+
+    public string $emergency_contact_name = '';
+
+    public string $emergency_contact_relationship = '';
+
+    public string $emergency_contact_telephone = '';
+
     public $photo = null;
 
     /**
@@ -27,8 +50,49 @@ class Profile extends Component
      */
     public function mount(): void
     {
-        $this->name = Auth::user()->name;
-        $this->email = Auth::user()->email;
+        $user = Auth::user();
+        $this->name = $user->name;
+        $this->email = $user->email;
+        $member = $user->member;
+
+        if ($member === null) {
+            return;
+        }
+
+        $this->telephone = (string) $member->telephone;
+        $this->date_of_birth = $member->date_of_birth?->format('Y-m-d') ?? '';
+        $this->address_line_1 = (string) $member->address_line_1;
+        $this->address_line_2 = (string) $member->address_line_2;
+        $this->locality = (string) $member->locality;
+        $this->region = (string) $member->region;
+        $this->postal_code = (string) $member->postal_code;
+        $this->country = (string) $member->country;
+        $this->emergency_contact_name = (string) $member->emergency_contact_name;
+        $this->emergency_contact_relationship = (string) $member->emergency_contact_relationship;
+        $this->emergency_contact_telephone = (string) $member->emergency_contact_telephone;
+    }
+
+    public function updateMemberDetails(MemberRegistrar $registrar): void
+    {
+        $member = Auth::user()->member;
+        abort_unless($member !== null, 404);
+
+        $validated = $this->validate([
+            'telephone' => ['nullable', 'string', 'max:50'],
+            'date_of_birth' => ['nullable', 'date'],
+            'address_line_1' => ['nullable', 'string', 'max:255'],
+            'address_line_2' => ['nullable', 'string', 'max:255'],
+            'locality' => ['nullable', 'string', 'max:255'],
+            'region' => ['nullable', 'string', 'max:255'],
+            'postal_code' => ['nullable', 'string', 'max:32'],
+            'country' => ['nullable', 'string', 'max:255'],
+            'emergency_contact_name' => ['nullable', 'string', 'max:255'],
+            'emergency_contact_relationship' => ['nullable', 'string', 'max:255'],
+            'emergency_contact_telephone' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $registrar->updateContact($member, $validated, Auth::user(), true);
+        $this->dispatch('profile-updated', name: Auth::user()->name);
     }
 
     /**
@@ -124,6 +188,8 @@ class Profile extends Component
         return Auth::user()->load([
             'roles',
             'flags',
+            'member.assignments.membershipRenewal',
+            'member.renewals.payments',
             'membershipRenewalAssignments' => fn ($query) => $query
                 ->with('membershipRenewal')
                 ->orderByDesc('membership_renewal_id'),

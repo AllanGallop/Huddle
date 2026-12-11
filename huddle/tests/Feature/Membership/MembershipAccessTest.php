@@ -380,6 +380,8 @@ class MembershipAccessTest extends TestCase
             'name' => 'This year',
             'start_date' => now()->startOfYear()->toDateString(),
             'end_date' => now()->endOfYear()->toDateString(),
+            'opens_on' => now()->subDay()->toDateString(),
+            'closes_on' => now()->addMonth()->toDateString(),
             'payment_required' => true,
             'self_service_enabled' => true,
         ]);
@@ -389,7 +391,8 @@ class MembershipAccessTest extends TestCase
             ->assertOk()
             ->assertSee('Membership payment is due')
             ->assertSee('This year')
-            ->assertSee('GBP 20.00');
+            ->assertSee('GBP 20.00')
+            ->assertSee('New member rate.');
     }
 
     private function period(bool $paymentRequired = false): MembershipRenewal

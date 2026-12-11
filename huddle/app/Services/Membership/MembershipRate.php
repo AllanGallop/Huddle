@@ -53,6 +53,18 @@ class MembershipRate
         return $this->quote($member, $period, $on)['amount_minor'];
     }
 
+    /**
+     * @return 'paid'|'unpaid'|'not_required'
+     */
+    public function paymentLabel(Member $member, MembershipRenewal $period, ?Carbon $on = null): string
+    {
+        if ($this->isPaid($member, $period, $on)) {
+            return 'paid';
+        }
+
+        return $period->payment_required ? 'unpaid' : 'not_required';
+    }
+
     public function isPaid(Member $member, MembershipRenewal $period, ?Carbon $on = null): bool
     {
         $member->loadMissing('renewals.payments', 'assignments');
@@ -84,8 +96,8 @@ class MembershipRate
 
     public function payablePeriod(): ?MembershipRenewal
     {
-        return $this->currentPeriod() ?? MembershipRenewal::query()
-            ->orderBy('start_date')
+        return MembershipRenewal::query()
+            ->orderByDesc('start_date')
             ->get()
             ->first(fn (MembershipRenewal $period): bool => $period->isOpenForRenewal());
     }

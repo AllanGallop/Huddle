@@ -75,14 +75,18 @@
                         <td class="px-4 py-3">{{ str($member->lifecycle)->headline() }}</td>
                         <td class="px-4 py-3">{{ str($member->coverageLabel())->headline() }}</td>
                         <td class="px-4 py-3">
-                            @if ($currentPeriod)
-                                @php $paid = $rates->isPaid($member, $currentPeriod); @endphp
-                                <div>{{ $paid ? __('Paid') : __('Unpaid') }}</div>
-                                @unless ($paid)
+                            @if ($paymentPeriod)
+                                @php $paid = $rates->isPaid($member, $paymentPeriod); @endphp
+                                <div>
+                                    {{ $paymentPeriod->name }}
+                                    ·
+                                    {{ $paid ? __('Paid') : ($paymentPeriod->payment_required ? __('Unpaid') : __('Not required')) }}
+                                </div>
+                                @if (! $paid && $paymentPeriod->payment_required)
                                     @can('members.payments')
                                         <flux:button size="sm" wire:click="markPaid({{ $member->id }})">{{ __('Mark paid') }}</flux:button>
                                     @endcan
-                                @endunless
+                                @endif
                             @else
                                 {{ __('No current year') }}
                             @endif

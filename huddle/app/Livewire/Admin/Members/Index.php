@@ -136,7 +136,7 @@ class Index extends Component
             'paid_method' => ['required', Rule::in(['cash', 'bank_transfer', 'card_reader'])],
         ]);
 
-        $period = $rates->currentPeriod();
+        $period = $rates->payablePeriod() ?? $rates->currentPeriod();
         abort_unless($period !== null, 404);
 
         $member = Member::query()->findOrFail($memberId);
@@ -160,7 +160,7 @@ class Index extends Component
 
         return view('livewire.admin.members.index', [
             'lifecycles' => Member::LIFECYCLES,
-            'currentPeriod' => $rates->currentPeriod(),
+            'paymentPeriod' => $rates->payablePeriod() ?? $rates->currentPeriod(),
             'rates' => $rates,
         ]);
     }

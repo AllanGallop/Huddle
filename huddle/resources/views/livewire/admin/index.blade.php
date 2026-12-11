@@ -598,12 +598,18 @@
                                         <td class="hidden px-5 py-3 text-zinc-600 dark:text-zinc-300 sm:table-cell">{{ $renewal->start_date->format('j M Y') }}</td>
                                         <td class="hidden px-5 py-3 text-zinc-600 dark:text-zinc-300 sm:table-cell">{{ $renewal->end_date->format('j M Y') }}</td>
                                         <td class="px-5 py-3">
+                                            @php $periodStatus = $renewal->periodStatus(); @endphp
                                             <span @class([
                                                 'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium',
-                                                'bg-huddle-comp/20 text-huddle-comp' => $renewal->isCurrent(),
-                                                'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300' => ! $renewal->isCurrent(),
+                                                'bg-huddle-comp/20 text-huddle-comp' => $periodStatus === 'current',
+                                                'bg-amber-500/15 text-amber-800 dark:text-amber-200' => $periodStatus === 'upcoming',
+                                                'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300' => $periodStatus === 'past',
                                             ])>
-                                                {{ $renewal->isCurrent() ? __('Current') : __('Past') }}
+                                                {{ match ($periodStatus) {
+                                                    'current' => __('Current'),
+                                                    'upcoming' => __('Upcoming'),
+                                                    default => __('Past'),
+                                                } }}
                                             </span>
                                         </td>
                                         <td class="px-5 py-3 text-zinc-600 dark:text-zinc-300">{{ $renewal->assignments_count }}</td>

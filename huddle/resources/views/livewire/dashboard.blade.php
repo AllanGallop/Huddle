@@ -21,10 +21,11 @@
     </div>
 
     @if ($this->membershipDue)
-        <div class="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-amber-700 dark:bg-amber-950/40">
+        <div class="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-700 dark:bg-zinc-900">
             <div>
-                <flux:heading size="lg">{{ __('Membership payment is due') }}</flux:heading>
-                <flux:text class="mt-1">{{ __('Your :period membership is :currency :amount. Update your details and pay to stay covered.', ['period' => $this->membershipDue['period'], 'currency' => $this->membershipDue['currency'], 'amount' => $this->membershipDue['amount']]) }}</flux:text>
+                <p class="text-lg font-semibold text-zinc-900 dark:text-white">{{ __('Membership payment is due') }}</p>
+                <p class="mt-1 text-sm text-zinc-900 dark:text-white">{{ __('Your :period membership is :currency :amount. Update your details and pay to stay covered.', ['period' => $this->membershipDue['period'], 'currency' => $this->membershipDue['currency'], 'amount' => $this->membershipDue['amount']]) }}</p>
+                <p class="mt-1 text-sm text-zinc-900 dark:text-white">{{ $this->membershipDue['explanation'] }}</p>
             </div>
             <flux:button variant="primary" :href="route('membership.renew')" wire:navigate>{{ __('Update details and pay') }}</flux:button>
         </div>

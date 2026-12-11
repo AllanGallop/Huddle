@@ -27,7 +27,7 @@ class Dashboard extends Component
     public const EVENTS_LIMIT = 5;
 
     /**
-     * @return array{period: string, currency: string, amount: string}|null
+     * @return array{period: string, currency: string, amount: string, explanation: string}|null
      */
     #[Computed]
     public function membershipDue(): ?array
@@ -51,6 +51,7 @@ class Dashboard extends Component
             'period' => $period->name,
             'currency' => $quote['currency'],
             'amount' => number_format($quote['amount_minor'] / 100, 2),
+            'explanation' => $rates->explanation($quote),
         ];
     }
 
