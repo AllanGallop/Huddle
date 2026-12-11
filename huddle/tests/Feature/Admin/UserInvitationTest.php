@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Livewire\Admin\Index;
 use App\Models\Role;
 use App\Models\User;
 use App\Notifications\UserInvitationNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -23,7 +25,7 @@ class UserInvitationTest extends TestCase
 
         $this->actingAs($admin);
 
-        Livewire::test(\App\Livewire\Admin\Index::class)
+        Livewire::test(Index::class)
             ->call('openCreateUserModal', 'invite')
             ->set('name', 'Invited User')
             ->set('email', 'invited@example.com')
@@ -47,7 +49,7 @@ class UserInvitationTest extends TestCase
         ]);
 
         Livewire::actingAs($admin)
-            ->test(\App\Livewire\Admin\Index::class)
+            ->test(Index::class)
             ->call('resendInvitation', $member->id)
             ->assertHasNoErrors();
 
@@ -61,7 +63,7 @@ class UserInvitationTest extends TestCase
         $admin = User::factory()->admin()->create();
 
         Livewire::actingAs($admin)
-            ->test(\App\Livewire\Admin\Index::class)
+            ->test(Index::class)
             ->call('resendInvitation', $admin->id)
             ->assertHasErrors('user');
 
@@ -79,7 +81,7 @@ class UserInvitationTest extends TestCase
 
         $this->actingAs($admin);
 
-        Livewire::test(\App\Livewire\Admin\Index::class)
+        Livewire::test(Index::class)
             ->call('openEditUserModal', $member->id)
             ->set('password', 'autofilled-admin-password')
             ->set('password_confirmation', 'autofilled-admin-password')
@@ -91,7 +93,7 @@ class UserInvitationTest extends TestCase
         $member->refresh();
 
         $this->assertSame($originalHash, $member->password);
-        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('original-password', $member->password));
+        $this->assertTrue(Hash::check('original-password', $member->password));
     }
 
     public function test_admin_can_set_password_when_explicitly_enabled(): void
@@ -105,7 +107,7 @@ class UserInvitationTest extends TestCase
 
         $this->actingAs($admin);
 
-        Livewire::test(\App\Livewire\Admin\Index::class)
+        Livewire::test(Index::class)
             ->call('openEditUserModal', $member->id)
             ->set('settingNewPassword', true)
             ->set('password', 'replacement-password')
@@ -116,7 +118,7 @@ class UserInvitationTest extends TestCase
 
         $member->refresh();
 
-        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('replacement-password', $member->password));
+        $this->assertTrue(Hash::check('replacement-password', $member->password));
         $this->assertNotSame('old-remember-token', $member->remember_token);
     }
 }

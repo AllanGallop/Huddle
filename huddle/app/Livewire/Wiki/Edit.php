@@ -10,7 +10,6 @@ use App\Support\WikiPathResolver;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\File;
 use Livewire\Attributes\Computed;
-use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 

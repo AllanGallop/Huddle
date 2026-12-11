@@ -4,10 +4,12 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Notifications\ResetPasswordNotification;
+use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +19,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 
 class User extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
+    /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, TwoFactorAuthenticatable;
 
     /**
@@ -127,6 +129,11 @@ class User extends Authenticatable
         return $this->hasMany(MembershipRenewalAssignment::class);
     }
 
+    public function member(): HasOne
+    {
+        return $this->hasOne(Member::class);
+    }
+
     public function projectComments(): HasMany
     {
         return $this->hasMany(ProjectComment::class);
@@ -214,86 +221,87 @@ class User extends Authenticatable
 
     public function latestMembershipRenewalAssignment(): ?MembershipRenewalAssignment
     {
-        $assignments = $this->relationLoaded('membershipRenewalAssignments')
-            ? $this->membershipRenewalAssignments
-            : $this->membershipRenewalAssignments()->with('membershipRenewal')->get();
+        $member = $this->relationLoaded('member') ? $this->member : $this->member()->first();
+
+        $assignments = $member === null
+            ? ($this->relationLoaded('membershipRenewalAssignments')
+                ? $this->membershipRenewalAssignments
+                : $this->membershipRenewalAssignments()->with('membershipRenewal')->get())
+            : ($member->relationLoaded('assignments')
+                ? $member->assignments
+                : $member->assignments()->with('membershipRenewal')->get());
+
+        $current = $assignments
+            ->filter(fn (MembershipRenewalAssignment $assignment): bool => (bool) $assignment->membershipRenewal?->covers())
+            ->sortByDesc(fn (MembershipRenewalAssignment $assignment) => $assignment->membershipRenewal->end_date)
+            ->first();
+
+        if ($current !== null) {
+            return $current;
+        }
 
         return $assignments
-            ->sortByDesc(fn (MembershipRenewalAssignment $assignment): string => $assignment->membershipRenewal->name)
+            ->sortByDesc(fn (MembershipRenewalAssignment $assignment) => $assignment->membershipRenewal?->end_date)
             ->first();
     }
 
     /**
-     * @return 'active'|'expired'|'none'
+     * @return 'active'|'expired'|'restricted'|'none'
      */
     public function membershipStatus(): string
     {
-        $latest = $this->latestMembershipRenewalAssignment();
+        $member = $this->relationLoaded('member') ? $this->member : $this->member()->first();
 
-        if ($latest === null) {
-            return 'none';
-        }
-
-        return $latest->membershipRenewal->isCurrent() ? 'active' : 'expired';
-    }
-
-    public function scopeWithLatestMembershipPeriod(Builder $query): Builder
-    {
-        return $query->whereExists(function ($sub): void {
-            $sub->selectRaw('1')
-                ->from('membership_renewal_assignments as mra')
-                ->join('membership_renewals as mr', 'mr.id', '=', 'mra.membership_renewal_id')
-                ->whereColumn('mra.user_id', 'users.id')
-                ->whereRaw('mr.name = (
-                    select max(mr2.name)
-                    from membership_renewal_assignments as mra2
-                    join membership_renewals as mr2 on mr2.id = mra2.membership_renewal_id
-                    where mra2.user_id = users.id
-                )');
-        });
+        return $member?->coverageLabel() ?? 'none';
     }
 
     public function scopeMembershipActive(Builder $query): Builder
     {
-        return $query
-            ->withLatestMembershipPeriod()
-            ->whereExists(function ($sub): void {
-                $sub->selectRaw('1')
-                    ->from('membership_renewal_assignments as mra')
-                    ->join('membership_renewals as mr', 'mr.id', '=', 'mra.membership_renewal_id')
-                    ->whereColumn('mra.user_id', 'users.id')
-                    ->where('mr.end_date', '>=', now()->toDateString())
-                    ->whereRaw('mr.name = (
-                        select max(mr2.name)
-                        from membership_renewal_assignments as mra2
-                        join membership_renewals as mr2 on mr2.id = mra2.membership_renewal_id
-                        where mra2.user_id = users.id
-                    )');
-            });
+        $today = now()->toDateString();
+
+        return $query->whereHas('member', function (Builder $member) use ($today): void {
+            $member->where('lifecycle', Member::LIFECYCLE_CURRENT)
+                ->whereHas('assignments', function (Builder $assignment) use ($today): void {
+                    $assignment->whereHas('membershipRenewal', function (Builder $period) use ($today): void {
+                        $period->whereDate('start_date', '<=', $today)
+                            ->whereDate('end_date', '>=', $today);
+                    });
+                });
+        });
     }
 
     public function scopeMembershipExpired(Builder $query): Builder
     {
         return $query
-            ->withLatestMembershipPeriod()
-            ->whereExists(function ($sub): void {
-                $sub->selectRaw('1')
-                    ->from('membership_renewal_assignments as mra')
-                    ->join('membership_renewals as mr', 'mr.id', '=', 'mra.membership_renewal_id')
-                    ->whereColumn('mra.user_id', 'users.id')
-                    ->where('mr.end_date', '<', now()->toDateString())
-                    ->whereRaw('mr.name = (
-                        select max(mr2.name)
-                        from membership_renewal_assignments as mra2
-                        join membership_renewals as mr2 on mr2.id = mra2.membership_renewal_id
-                        where mra2.user_id = users.id
-                    )');
+            ->whereHas('member.assignments')
+            ->where(function (Builder $inner): void {
+                $inner->whereHas('member', fn (Builder $member) => $member->where('lifecycle', '!=', Member::LIFECYCLE_CURRENT))
+                    ->orWhereDoesntHave('member', function (Builder $member): void {
+                        $today = now()->toDateString();
+                        $member->where('lifecycle', Member::LIFECYCLE_CURRENT)
+                            ->whereHas('assignments', function (Builder $assignment) use ($today): void {
+                                $assignment->whereHas('membershipRenewal', function (Builder $period) use ($today): void {
+                                    $period->whereDate('start_date', '<=', $today)
+                                        ->whereDate('end_date', '>=', $today);
+                                });
+                            });
+                    });
+            })
+            ->whereDoesntHave('member', function (Builder $member): void {
+                $member->whereIn('lifecycle', [
+                    Member::LIFECYCLE_SUSPENDED,
+                    Member::LIFECYCLE_TERMINATED,
+                    Member::LIFECYCLE_DECEASED,
+                ]);
             });
     }
 
     public function scopeWithoutMembership(Builder $query): Builder
     {
-        return $query->whereDoesntHave('membershipRenewalAssignments');
+        return $query->where(function (Builder $inner): void {
+            $inner->whereDoesntHave('member')
+                ->orWhereDoesntHave('member.assignments');
+        });
     }
 
     public function hasFlag(string $name): bool
@@ -364,7 +372,7 @@ class User extends Authenticatable
 
     public function canViewFinancialReports(): bool
     {
-        return $this->isAdmin() || $this->hasFlag('Committee');
+        return $this->hasFlag('Committee') || $this->hasPermission(Permission::REPORTS_FINANCIAL);
     }
 
     public function ownsProject(Project $project): bool

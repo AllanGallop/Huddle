@@ -4,8 +4,8 @@ namespace Tests\Feature\Admin;
 
 use App\Livewire\Admin\Index;
 use App\Models\MembershipRenewal;
-use App\Models\MembershipRenewalAssignment;
 use App\Models\User;
+use App\Services\Membership\MembershipAssignmentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -48,60 +48,40 @@ class MembershipRenewalsTest extends TestCase
         ]);
     }
 
-    public function test_membership_status_reflects_latest_period(): void
+    public function test_membership_status_uses_coverage_dates(): void
     {
         $member = User::factory()->create();
+        $assignments = app(MembershipAssignmentService::class);
 
         $past = MembershipRenewal::create([
-            'name' => '2024',
-            'start_date' => '2024-01-01',
-            'end_date' => '2024-12-31',
+            'name' => 'Past',
+            'start_date' => now()->subYears(2)->startOfYear()->toDateString(),
+            'end_date' => now()->subYears(2)->endOfYear()->toDateString(),
         ]);
 
         $current = MembershipRenewal::create([
-            'name' => '2026',
-            'start_date' => '2026-01-01',
-            'end_date' => '2026-12-31',
+            'name' => 'Current',
+            'start_date' => now()->startOfYear()->toDateString(),
+            'end_date' => now()->endOfYear()->toDateString(),
         ]);
 
-        MembershipRenewalAssignment::create([
-            'user_id' => $member->id,
-            'membership_renewal_id' => $past->id,
+        $future = MembershipRenewal::create([
+            'name' => 'Future',
+            'start_date' => now()->addYear()->startOfYear()->toDateString(),
+            'end_date' => now()->addYear()->endOfYear()->toDateString(),
         ]);
 
-        MembershipRenewalAssignment::create([
-            'user_id' => $member->id,
-            'membership_renewal_id' => $current->id,
-        ]);
+        $assignments->assignToUser($member, $past);
+        $assignments->assignToUser($member, $future);
+        $member->unsetRelation('member');
+        $this->assertSame('expired', $member->membershipStatus());
 
-        $member->load('membershipRenewalAssignments.membershipRenewal');
-
+        $assignments->assignToUser($member, $current);
+        $member->unsetRelation('member');
         $this->assertSame('active', $member->membershipStatus());
 
-        $expired = MembershipRenewal::create([
-            'name' => '2020',
-            'start_date' => '2020-01-01',
-            'end_date' => '2020-12-31',
-        ]);
-
-        MembershipRenewalAssignment::create([
-            'user_id' => $member->id,
-            'membership_renewal_id' => $expired->id,
-        ]);
-
-        $member->unsetRelation('membershipRenewalAssignments');
-        $member->load('membershipRenewalAssignments.membershipRenewal');
-
-        $this->assertSame('active', $member->membershipStatus());
-
-        MembershipRenewalAssignment::query()
-            ->where('user_id', $member->id)
-            ->where('membership_renewal_id', $current->id)
-            ->delete();
-
-        $member->unsetRelation('membershipRenewalAssignments');
-        $member->load('membershipRenewalAssignments.membershipRenewal');
-
+        $member->member->assignments()->where('membership_renewal_id', $current->id)->delete();
+        $member->unsetRelation('member');
         $this->assertSame('expired', $member->membershipStatus());
     }
 }

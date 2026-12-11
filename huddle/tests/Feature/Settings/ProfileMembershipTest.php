@@ -2,12 +2,13 @@
 
 namespace Tests\Feature\Settings;
 
+use App\Livewire\Settings\Profile;
 use App\Models\Accreditation;
 use App\Models\AccreditationAssignment;
 use App\Models\MembershipRenewal;
-use App\Models\MembershipRenewalAssignment;
 use App\Models\User;
 use App\Models\UserFlags;
+use App\Services\Membership\MembershipAssignmentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -36,21 +37,18 @@ class ProfileMembershipTest extends TestCase
         ]);
 
         $renewal = MembershipRenewal::create([
-            'name' => '2026',
-            'start_date' => '2026-01-01',
-            'end_date' => '2026-12-31',
+            'name' => 'Current',
+            'start_date' => now()->startOfYear()->toDateString(),
+            'end_date' => now()->endOfYear()->toDateString(),
         ]);
 
-        MembershipRenewalAssignment::create([
-            'user_id' => $user->id,
-            'membership_renewal_id' => $renewal->id,
-        ]);
+        app(MembershipAssignmentService::class)->assignToUser($user, $renewal);
 
         $this->actingAs($user);
 
-        Livewire::test(\App\Livewire\Settings\Profile::class)
+        Livewire::test(Profile::class)
             ->assertSee('Your membership')
-            ->assertSee('2026')
+            ->assertSee('Current')
             ->assertSee('Mentor')
             ->assertSee('First Aid')
             ->assertSee('Active');

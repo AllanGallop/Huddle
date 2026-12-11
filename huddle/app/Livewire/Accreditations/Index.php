@@ -4,28 +4,46 @@ namespace App\Livewire\Accreditations;
 
 use App\Models\Accreditation;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 #[Title('Accreditations')]
 class Index extends Component
 {
-    /** @var list<int> */
-    public array $expandedIds = [];
+    use WithPagination;
+
+    public const PER_PAGE = 15;
 
     #[Url]
     public string $tab = 'browse';
 
-    #[Url(as: 'q')]
+    #[Url(as: 'q', except: '')]
     public string $search = '';
+
+    #[Url(except: 'name')]
+    public string $sortBy = 'name';
+
+    #[Url(except: 'asc')]
+    public string $sortDirection = 'asc';
 
     public function mount(): void
     {
         if (! in_array($this->tab, ['browse', 'mentors'], true)) {
             $this->tab = 'browse';
+        }
+
+        if (! in_array($this->sortBy, ['name', 'holders', 'mentors', 'held'], true)) {
+            $this->sortBy = 'name';
+        }
+
+        if (! in_array($this->sortDirection, ['asc', 'desc'], true)) {
+            $this->sortDirection = 'asc';
         }
     }
 
@@ -36,69 +54,57 @@ class Index extends Component
         }
     }
 
-    public function toggle(int $accreditationId): void
+    public function updatingSearch(): void
     {
-        if (in_array($accreditationId, $this->expandedIds, true)) {
-            $this->expandedIds = array_values(array_filter(
-                $this->expandedIds,
-                fn (int $id) => $id !== $accreditationId,
-            ));
+        $this->resetPage();
+    }
 
+    public function sort(string $column): void
+    {
+        $allowed = ['name', 'holders', 'mentors', 'held'];
+
+        if (! in_array($column, $allowed, true)) {
             return;
         }
 
-        $this->expandedIds[] = $accreditationId;
+        if ($this->sortBy === $column) {
+            $this->sortDirection = $this->sortDirection === 'asc' ? 'desc' : 'asc';
+        } else {
+            $this->sortBy = $column;
+            $this->sortDirection = $column === 'name' ? 'asc' : 'desc';
+        }
+
+        $this->resetPage();
     }
 
-    public function expandAll(): void
+    public function viewAccreditation(int $accreditationId)
     {
-        $this->expandedIds = $this->accreditations->pluck('id')->all();
-    }
+        $accreditation = Accreditation::query()
+            ->where('is_active', true)
+            ->findOrFail($accreditationId);
 
-    public function collapseAll(): void
-    {
-        $this->expandedIds = [];
-    }
-
-    public function isExpanded(int $accreditationId): bool
-    {
-        return in_array($accreditationId, $this->expandedIds, true);
+        return $this->redirect(route('accreditations.show', $accreditation), navigate: true);
     }
 
     #[Computed]
-    public function accreditations(): Collection
+    public function accreditations()
     {
-        $search = trim($this->search);
-
-        return Accreditation::query()
+        $query = Accreditation::query()
             ->where('is_active', true)
-            ->with([
-                'mentors' => fn ($query) => $query->orderBy('name'),
-                'assignments' => fn ($query) => $query
-                    ->where('is_active', true)
-                    ->with(['user' => fn ($userQuery) => $userQuery->orderBy('name')]),
-            ])
             ->withCount([
-                'assignments as active_holders_count' => fn ($query) => $query->where('is_active', true),
                 'mentors',
+                'assignments as active_holders_count' => fn (Builder $query) => $query->where('is_active', true),
             ])
-            ->when($search !== '', function ($query) use ($search) {
-                $like = '%'.$search.'%';
+            ->withExists([
+                'assignments as held_by_me' => fn (Builder $query) => $query
+                    ->where('is_active', true)
+                    ->where('user_id', Auth::id()),
+            ]);
 
-                $query->where(function ($inner) use ($like) {
-                    $inner->where('name', 'like', $like)
-                        ->orWhere('description', 'like', $like)
-                        ->orWhereHas('mentors', fn ($mentorQuery) => $mentorQuery->where('name', 'like', $like))
-                        ->orWhereHas(
-                            'assignments',
-                            fn ($assignmentQuery) => $assignmentQuery
-                                ->where('is_active', true)
-                                ->whereHas('user', fn ($userQuery) => $userQuery->where('name', 'like', $like)),
-                        );
-                });
-            })
-            ->orderBy('name')
-            ->get();
+        $this->applySearch($query);
+        $this->applySorting($query);
+
+        return $query->paginate(self::PER_PAGE);
     }
 
     #[Computed]
@@ -109,21 +115,21 @@ class Index extends Component
         return User::query()
             ->whereHas(
                 'mentoredAccreditations',
-                fn ($query) => $query->where('is_active', true),
+                fn (Builder $query) => $query->where('is_active', true),
             )
             ->with([
                 'mentoredAccreditations' => fn ($query) => $query
                     ->where('is_active', true)
                     ->orderBy('name'),
             ])
-            ->when($search !== '', function ($query) use ($search) {
+            ->when($search !== '', function (Builder $query) use ($search) {
                 $like = '%'.$search.'%';
 
-                $query->where(function ($inner) use ($like) {
+                $query->where(function (Builder $inner) use ($like) {
                     $inner->where('name', 'like', $like)
                         ->orWhereHas(
                             'mentoredAccreditations',
-                            fn ($accreditationQuery) => $accreditationQuery
+                            fn (Builder $accreditationQuery) => $accreditationQuery
                                 ->where('is_active', true)
                                 ->where('name', 'like', $like),
                         );
@@ -136,5 +142,42 @@ class Index extends Component
     public function render()
     {
         return view('livewire.accreditations.index');
+    }
+
+    protected function applySearch(Builder $query): void
+    {
+        $search = trim($this->search);
+
+        if ($search === '') {
+            return;
+        }
+
+        $like = '%'.$search.'%';
+
+        $query->where(function (Builder $inner) use ($like) {
+            $inner->where('name', 'like', $like)
+                ->orWhere('description', 'like', $like)
+                ->orWhereHas('mentors', fn (Builder $mentorQuery) => $mentorQuery->where('name', 'like', $like))
+                ->orWhereHas(
+                    'assignments',
+                    fn (Builder $assignmentQuery) => $assignmentQuery
+                        ->where('is_active', true)
+                        ->whereHas('user', fn (Builder $userQuery) => $userQuery->where('name', 'like', $like)),
+                );
+        });
+    }
+
+    protected function applySorting(Builder $query): void
+    {
+        $direction = $this->sortDirection === 'desc' ? 'desc' : 'asc';
+
+        match ($this->sortBy) {
+            'holders' => $query->orderBy('active_holders_count', $direction)->orderBy('name'),
+            'mentors' => $query->orderBy('mentors_count', $direction)->orderBy('name'),
+            'held' => $query->orderBy('held_by_me', $direction)->orderBy('name'),
+            default => $query->orderBy('name', $direction),
+        };
+
+        $query->orderBy('id');
     }
 }

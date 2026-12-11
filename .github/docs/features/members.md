@@ -20,4 +20,4 @@ Click a member to open their profile page with:
 - [Accreditation](accreditations.md) assignments
 - Tags
 
-Membership periods and assignments are managed from [Admin → Membership](admin.md#membership). Accreditation types and mentors are managed under [Manage accreditations](mentors.md).
+The directory shows account holders and their coverage. It does not show date of birth, emergency contacts, or the membership register. Those stay in the [membership register](membership.md), which can also hold people who have no Huddle account. Period dates and fees are managed from [Admin → Membership](admin.md#membership). Accreditation types and mentors are managed under [Manage accreditations](mentors.md).

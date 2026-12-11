@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
-use Livewire\Attributes\Title;
 use Livewire\Component;
 
 class Edit extends Component
@@ -270,7 +270,7 @@ class Edit extends Component
         }
 
         if ($this->getErrorBag()->isNotEmpty()) {
-            throw \Illuminate\Validation\ValidationException::withMessages($this->getErrorBag()->toArray());
+            throw ValidationException::withMessages($this->getErrorBag()->toArray());
         }
     }
 

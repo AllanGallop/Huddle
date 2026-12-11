@@ -4,9 +4,9 @@ namespace Tests\Feature\Members;
 
 use App\Livewire\Members\Index;
 use App\Models\MembershipRenewal;
-use App\Models\MembershipRenewalAssignment;
 use App\Models\User;
 use App\Models\UserFlags;
+use App\Services\Membership\MembershipAssignmentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -37,26 +37,20 @@ class MembersDirectoryTest extends TestCase
         $activeMember->flags()->attach($tag);
 
         $currentRenewal = MembershipRenewal::create([
-            'name' => '2026',
-            'start_date' => '2026-01-01',
-            'end_date' => '2026-12-31',
+            'name' => 'Current',
+            'start_date' => now()->startOfYear()->toDateString(),
+            'end_date' => now()->endOfYear()->toDateString(),
         ]);
 
         $pastRenewal = MembershipRenewal::create([
-            'name' => '2020',
-            'start_date' => '2020-01-01',
-            'end_date' => '2020-12-31',
+            'name' => 'Past',
+            'start_date' => now()->subYears(2)->startOfYear()->toDateString(),
+            'end_date' => now()->subYears(2)->endOfYear()->toDateString(),
         ]);
 
-        MembershipRenewalAssignment::create([
-            'user_id' => $activeMember->id,
-            'membership_renewal_id' => $currentRenewal->id,
-        ]);
-
-        MembershipRenewalAssignment::create([
-            'user_id' => $expiredMember->id,
-            'membership_renewal_id' => $pastRenewal->id,
-        ]);
+        $assignments = app(MembershipAssignmentService::class);
+        $assignments->assignToUser($activeMember, $currentRenewal);
+        $assignments->assignToUser($expiredMember, $pastRenewal);
 
         $this->actingAs($viewer)
             ->get(route('members.index'))
@@ -67,6 +61,12 @@ class MembersDirectoryTest extends TestCase
             ->assertSee('Member')
             ->assertSee('Admin')
             ->assertSee('Mentor');
+
+        $activeMember->member->forceFill(['telephone' => '07000 000000'])->save();
+
+        Livewire::actingAs($viewer)
+            ->test(Index::class)
+            ->assertDontSee('07000 000000');
 
         Livewire::actingAs($viewer)
             ->test(Index::class)

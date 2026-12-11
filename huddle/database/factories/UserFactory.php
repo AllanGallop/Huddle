@@ -3,12 +3,13 @@
 namespace Database\Factories;
 
 use App\Models\Role;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\User>
+ * @extends Factory<User>
  */
 class UserFactory extends Factory
 {
@@ -40,7 +41,7 @@ class UserFactory extends Factory
 
     public function configure(): static
     {
-        return $this->afterCreating(function (\App\Models\User $user): void {
+        return $this->afterCreating(function (User $user): void {
             if ($user->roles()->exists()) {
                 return;
             }
@@ -57,7 +58,7 @@ class UserFactory extends Factory
      */
     public function admin(): static
     {
-        return $this->afterCreating(function (\App\Models\User $user): void {
+        return $this->afterCreating(function (User $user): void {
             $adminRoleId = Role::query()->where('name', 'admin')->value('id');
             if ($adminRoleId) {
                 $user->roles()->sync([$adminRoleId]);
@@ -67,7 +68,7 @@ class UserFactory extends Factory
 
     public function withRole(string $name): static
     {
-        return $this->afterCreating(function (\App\Models\User $user) use ($name): void {
+        return $this->afterCreating(function (User $user) use ($name): void {
             $roleId = Role::query()->where('name', $name)->value('id');
             if ($roleId) {
                 $user->roles()->syncWithoutDetaching([$roleId]);

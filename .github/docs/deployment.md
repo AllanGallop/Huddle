@@ -140,6 +140,17 @@ php artisan view:cache
 
 Restart queue workers after deploying.
 
+### Membership and privacy data
+
+Before migrating an installation that already has membership assignments:
+
+1. Back up the database and `storage/app/`.
+2. From the Laravel root, run `php artisan members:backfill --dry-run` and read the report.
+3. Run the migration. It links existing assignments to member records and stops if it cannot do that safely.
+4. Leave `MEMBERSHIP_MAIL_ENABLED` and `SUMUP_ENABLED` false until mail and payments are wanted.
+
+Rolling the schema back does not recreate personal data removed by erasure. After restoring a backup, run `php artisan gdpr:apply-erasure-markers` before treating restored rows as live. See [Membership](features/membership.md).
+
 ## Related guides
 
 - [Hosting guide](hosting-guide.md) — server requirements and web server configuration

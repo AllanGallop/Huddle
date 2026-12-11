@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\OrganizationSetting;
+use App\Services\BrandingService;
 use Illuminate\Support\Facades\Storage;
 
 class Branding
@@ -49,7 +50,7 @@ class Branding
         $default = self::path('banner-light.svg');
 
         if (! is_file($default)) {
-            app(\App\Services\BrandingService::class)->ensureDefaultAssets();
+            app(BrandingService::class)->ensureDefaultAssets();
         }
 
         $svg = (string) file_get_contents(self::path('banner-light.svg'));
@@ -106,7 +107,7 @@ class Branding
         $full = public_path($defaultPublicPath);
 
         if (! is_file($full)) {
-            app(\App\Services\BrandingService::class)->ensureDefaultAssets();
+            app(BrandingService::class)->ensureDefaultAssets();
         }
 
         return asset($defaultPublicPath);

@@ -35,6 +35,7 @@ See [Roles and permissions](roles-and-permissions.md) for the full permission li
 |-------|-------|
 | Community digest | [community-digest.md](community-digest.md) |
 | Privacy and GDPR | [privacy-and-gdpr.md](privacy-and-gdpr.md) |
+| Membership, renewals, and payments | [membership.md](membership.md) |
 | First-time setup | [setup.md](setup.md) |
 
 ## Related documentation

@@ -44,4 +44,4 @@ class ProjectLineItem extends Model
 
         return rtrim(rtrim(number_format($quantity, 2, '.', ''), '0'), '.');
     }
-};
+}

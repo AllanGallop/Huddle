@@ -55,11 +55,23 @@
                     </flux:sidebar.item>
                 </flux:sidebar.group>
 
-                @if (auth()->user()->isAdmin())
+                @if (auth()->user()->isAdmin() || auth()->user()->can('members.manage') || auth()->user()->can('gdpr.manage'))
                     <flux:sidebar.group :heading="__('Organisation')" class="grid mb-4">
-                        <flux:sidebar.item icon="shield-check" :href="route('admin.index')" :current="request()->routeIs('admin.*')" wire:navigate>
-                            {{ __('Admin') }}
-                        </flux:sidebar.item>
+                        @if (auth()->user()->isAdmin())
+                            <flux:sidebar.item icon="shield-check" :href="route('admin.index')" :current="request()->routeIs('admin.index')" wire:navigate>
+                                {{ __('Admin') }}
+                            </flux:sidebar.item>
+                        @endif
+                        @if (auth()->user()->can('members.manage'))
+                            <flux:sidebar.item icon="users" :href="route('membership.members.index')" :current="request()->routeIs('membership.members.*')" wire:navigate>
+                                {{ __('Membership register') }}
+                            </flux:sidebar.item>
+                        @endif
+                        @if (auth()->user()->can('gdpr.manage'))
+                            <flux:sidebar.item icon="clipboard-document-list" :href="route('gdpr.index')" :current="request()->routeIs('gdpr.*')" wire:navigate>
+                                {{ __('Privacy') }}
+                            </flux:sidebar.item>
+                        @endif
                     </flux:sidebar.group>
                 @endif
             </flux:sidebar.nav>

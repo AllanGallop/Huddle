@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Middleware\EnsurePrivacyPolicyAccepted;
+use App\Http\Middleware\EnsureUserCanAccessMentors;
+use App\Http\Middleware\EnsureUserIsAdmin;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -16,9 +19,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
 
         $middleware->alias([
-            'admin' => \App\Http\Middleware\EnsureUserIsAdmin::class,
-            'mentor' => \App\Http\Middleware\EnsureUserCanAccessMentors::class,
-            'privacy.accepted' => \App\Http\Middleware\EnsurePrivacyPolicyAccepted::class,
+            'admin' => EnsureUserIsAdmin::class,
+            'mentor' => EnsureUserCanAccessMentors::class,
+            'privacy.accepted' => EnsurePrivacyPolicyAccepted::class,
+        ]);
+
+        $middleware->validateCsrfTokens(except: [
+            'webhooks/sumup',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

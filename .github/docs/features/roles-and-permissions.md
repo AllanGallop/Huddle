@@ -27,8 +27,17 @@ Custom roles can combine any of the permissions below.
 | **Edit wiki** | Create and edit [wiki](wiki.md) pages |
 | **Manage forms** | Create forms and edit any [form](forms.md) |
 | **Assign exam to accreditation** | Link exams to accreditations, and manage accreditation types / assignments under [Manage accreditations](mentors.md) |
+| **Manage members** | Membership register, history, and renewal documents |
+| **Import members** | Confirm a membership spreadsheet import |
+| **Record membership payments** | Manual payments, waivers, and payment refresh |
+| **Change renewal eligibility** | Restrict or restore online renewal |
+| **Link membership accounts** | Link or unlink an account and a member record |
+| **Export membership data** | Download a membership extract |
+| **Manage privacy requests** | GDPR dashboard, requests, export packages, and audit |
+| **Approve retention and erasure** | Approve a retention rule and confirm erasure |
+| **View financial reports** | Financial columns on project reports |
 
-Without these permissions, members can still create and manage **their own** projects and events (see ownership below).
+Without these permissions, members can still create and manage **their own** projects and events (see ownership below). The member role is not given the membership or GDPR permissions.
 
 ## Tags
 
@@ -37,7 +46,7 @@ Tags are flexible labels assigned by admins. They are **not** the primary auth m
 | Tag | Notes |
 |-----|--------|
 | **Mentor** | Display / filtering only after the roles upgrade; authz uses the Mentor **role** (or equivalent permissions) |
-| **Committee** | View financial columns on [project reports](reports.md) |
+| **Committee** | View financial columns on [project reports](reports.md). The **View financial reports** permission grants the same access |
 | **Keyholder**, **Trustee**, etc. | Displayed on profiles; used for filtering and identification |
 
 Admins manage tags from the [Admin](admin.md) panel.

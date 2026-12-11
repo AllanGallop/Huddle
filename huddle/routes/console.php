@@ -9,3 +9,5 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('digest:send')->weeklyOn(6, '9:00');
+Schedule::command('membership:reconcile-payments')->everyFifteenMinutes();
+Schedule::command('membership:prune-imports')->daily();

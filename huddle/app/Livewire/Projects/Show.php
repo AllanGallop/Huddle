@@ -2,6 +2,9 @@
 
 namespace App\Livewire\Projects;
 
+use App\Mail\ProjectInvoiceMail;
+use App\Mail\ProjectProformaMail;
+use App\Mail\ProjectQuoteMail;
 use App\Models\Customer;
 use App\Models\Project;
 use App\Models\ProjectCategory;
@@ -9,9 +12,6 @@ use App\Models\ProjectComment;
 use App\Models\ProjectImage;
 use App\Models\ProjectVolunteer;
 use App\Models\User;
-use App\Mail\ProjectInvoiceMail;
-use App\Mail\ProjectProformaMail;
-use App\Mail\ProjectQuoteMail;
 use App\Services\ProjectDocumentService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;

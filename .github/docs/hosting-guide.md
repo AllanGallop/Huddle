@@ -212,8 +212,8 @@ GDPR_CONTACT_EMAIL=privacy@your-domain.example
 ### Additional recommendations
 
 - **HTTPS** — terminate TLS at your reverse proxy or web server
-- **Queue worker** — run `php artisan queue:work` via systemd or supervisor for background jobs (`QUEUE_CONNECTION=database` by default). The community digest sends mail synchronously, so a worker is not required for digests alone, but invitations and other queued work still need one (or set `QUEUE_CONNECTION=sync` on small shared hosts)
-- **Scheduler (cron)** — required for the [community digest](features/community-digest.md); see [Step 8](#step-8-configure-cron-scheduler) below
+- **Queue worker** — run `php artisan queue:work` via systemd or supervisor for background jobs (`QUEUE_CONNECTION=database` by default). The community digest sends mail synchronously, so a worker is not required for digests alone, but invitations and SumUp webhook fulfilment still need one (or set `QUEUE_CONNECTION=sync` on small shared hosts)
+- **Scheduler (cron)** — required for the [community digest](features/community-digest.md), SumUp reconciliation, and import-file cleanup; see [Step 8](#step-8-configure-cron-scheduler) below
 - **Backups** — back up the database and `storage/app/` regularly
 - **Remove setup.php access** — after confirming the install, you may delete or restrict access to `public/setup.php`; the installed `.htaccess` no longer redirects to it
 
@@ -227,7 +227,7 @@ php artisan storage:link
 
 ## Step 8: Configure cron (scheduler)
 
-Huddle uses Laravel’s scheduler to send the [community digest](features/community-digest.md) every **Saturday at 09:00** (server timezone). Cron must call `schedule:run` every minute; Laravel decides when to run `digest:send`.
+Huddle uses Laravel’s scheduler to send the [community digest](features/community-digest.md) every **Saturday at 09:00** (server timezone), to re-fetch unresolved SumUp checkouts every fifteen minutes, and to delete expired membership import files daily. Cron must call `schedule:run` every minute; Laravel decides when each command runs.
 
 ### Timezone
 
@@ -289,7 +289,7 @@ cd /path/to/huddle   # Laravel root (contains artisan)
 php artisan schedule:list
 ```
 
-You should see `digest:send` set for Saturdays at 09:00.
+You should see `digest:send` set for Saturdays at 09:00, `membership:reconcile-payments` every fifteen minutes, and `membership:prune-imports` daily.
 
 Send a one-off test (skips the “nothing new” filter):
 

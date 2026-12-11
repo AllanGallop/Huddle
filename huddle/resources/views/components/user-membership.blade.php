@@ -20,9 +20,14 @@
                 <span @class([
                     'inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium',
                     'bg-huddle-comp/20 text-huddle-comp' => $status === 'active',
+                    'bg-amber-500/15 text-amber-800 dark:text-amber-200' => $status === 'restricted',
                     'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300' => $status === 'expired',
                 ])>
-                    {{ $status === 'active' ? __('Active') : __('Expired') }}
+                    {{ match ($status) {
+                        'active' => __('Active'),
+                        'restricted' => __('Restricted'),
+                        default => __('Expired'),
+                    } }}
                 </span>
                 <flux:text class="text-sm text-zinc-500">
                     {{ $latest->membershipRenewal->start_date->format('j M Y') }}
@@ -33,7 +38,7 @@
 
             @if ($user->membershipRenewalAssignments->count() > 1)
                 <ul class="mt-4 divide-y divide-zinc-200 dark:divide-zinc-700">
-                    @foreach ($user->membershipRenewalAssignments->sortByDesc(fn ($a) => $a->membershipRenewal->name) as $assignment)
+                    @foreach ($user->membershipRenewalAssignments->sortByDesc(fn ($assignment) => $assignment->membershipRenewal->end_date) as $assignment)
                         <li wire:key="membership-renewal-{{ $assignment->id }}" class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                             <span class="text-zinc-700 dark:text-zinc-300">{{ $assignment->membershipRenewal->name }}</span>
                             <span @class([
@@ -83,7 +88,13 @@
             <ul class="mt-3 divide-y divide-zinc-200 dark:divide-zinc-700">
                 @foreach ($user->accreditationAssignments as $assignment)
                     <li wire:key="membership-accreditation-{{ $assignment->id }}" class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                        <span class="font-medium text-zinc-900 dark:text-white">{{ $assignment->accreditation->name }}</span>
+                        @if ($assignment->accreditation->is_active)
+                            <flux:link :href="route('accreditations.show', $assignment->accreditation)" wire:navigate class="font-medium text-zinc-900 dark:text-white">
+                                {{ $assignment->accreditation->name }}
+                            </flux:link>
+                        @else
+                            <span class="font-medium text-zinc-900 dark:text-white">{{ $assignment->accreditation->name }}</span>
+                        @endif
                         <span @class([
                             'inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium',
                             'bg-huddle-comp/20 text-huddle-comp' => $assignment->is_active && $assignment->accreditation->is_active,
